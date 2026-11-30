@@ -6,6 +6,7 @@ import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesManag
 import com.kumpello.whereiseveryone.feature.main.ui.mapper.LocationUtils
 import com.kumpello.whereiseveryone.data.model.FriendsResponse
 import com.kumpello.whereiseveryone.feature.main.location.LocationService
+import com.kumpello.whereiseveryone.feature.main.ui.model.LastUpdateAge
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
@@ -31,17 +32,17 @@ class ProximityManager(
                 return@combine emptyList<String>()
             }
 
+            val now = System.currentTimeMillis()
             friendsResponse.positions.filter { friend ->
-                val friendLoc = friend.location
-                if (friendLoc != null) {
-                    val distance = LocationUtils.calculateDistance(
-                        userLocation.latitude, userLocation.longitude, userLocation.altitude,
-                        friendLoc.latitude, friendLoc.longitude, friendLoc.altitude
-                    )
-                    distance <= threshold
-                } else {
-                    false
+                val friendLocation = friend.location ?: return@filter false
+                if (LocationUtils.convertLastUpdate(friendLocation.last_update, now) < LastUpdateAge.SOMEWHAT_OLD) {
+                    return@filter false
                 }
+
+                LocationUtils.calculateDistance(
+                    userLocation.latitude, userLocation.longitude, userLocation.altitude,
+                    friendLocation.latitude, friendLocation.longitude, friendLocation.altitude,
+                ) <= threshold
             }.map { it.username }.sorted()
         }.distinctUntilChanged().flowOn(defaultDispatcher)
     }

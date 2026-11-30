@@ -1,8 +1,16 @@
 package com.kumpello.whereiseveryone.feature.main.ui.settings
 
+import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -31,6 +40,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -44,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -54,6 +68,7 @@ import com.kumpello.whereiseveryone.core.ui.theme.AppSize
 import com.kumpello.whereiseveryone.core.ui.theme.AppSpacing
 import com.kumpello.whereiseveryone.core.ui.theme.WhereIsEveryoneTheme
 import com.kumpello.whereiseveryone.feature.main.R
+import com.kumpello.whereiseveryone.feature.main.location.hasActivityRecognitionPermission
 import com.kumpello.whereiseveryone.feature.main.ui.components.rememberMaxDisplayRefreshRate
 import com.kumpello.whereiseveryone.feature.main.ui.model.MapFpsLimit
 import timber.log.Timber
@@ -100,6 +115,7 @@ fun SettingsScreen(
         onSupport = { openSettingsLink(uriHandler, "https://where-is-everyone.com/support/", onLinkUnavailable) },
         onPrivacyPolicy = { openSettingsLink(uriHandler, "https://where-is-everyone.com/privacy/", onLinkUnavailable) },
         onLicenses = { context.startActivity(Intent(context, OssLicensesMenuActivity::class.java)) },
+        backgroundActivityPermission = { BackgroundActivityPermission() },
     )
 }
 
@@ -122,6 +138,7 @@ private fun SettingsScreen(
     onSupport: () -> Unit = {},
     onPrivacyPolicy: () -> Unit = {},
     onLicenses: () -> Unit = {},
+    backgroundActivityPermission: @Composable () -> Unit = {},
     trigger: (SettingsViewModel.Event) -> Unit,
 ) {
     val minDistance = 10f
@@ -165,6 +182,7 @@ private fun SettingsScreen(
                             onToggle = { trigger(SettingsViewModel.Event.ToggleSharing) }
                         )
                     }
+                    backgroundActivityPermission()
                 }
             }
             item {
@@ -231,6 +249,93 @@ private fun SettingsScreen(
                         onLicenses = onLicenses,
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackgroundActivityPermission() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+    val activity = LocalActivity.current ?: return
+    val permission = Manifest.permission.ACTIVITY_RECOGNITION
+    var isGranted by remember(activity) { mutableStateOf(activity.hasActivityRecognitionPermission()) }
+    var needsAppSettings by rememberSaveable { mutableStateOf(value = false) }
+    var showRationale by rememberSaveable { mutableStateOf(value = false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        isGranted = granted
+        needsAppSettings = !granted && !activity.shouldShowRequestPermissionRationale(permission)
+    }
+    LifecycleResumeEffect(activity) {
+        isGranted = activity.hasActivityRecognitionPermission()
+        if (isGranted) needsAppSettings = false
+        onPauseOrDispose {}
+    }
+
+    BackgroundActivityPermissionContent(isGranted = isGranted, needsAppSettings = needsAppSettings) {
+        when {
+            activity.shouldShowRequestPermissionRationale(permission) -> showRationale = true
+            needsAppSettings -> {
+                val uri = Uri.fromParts("package", activity.packageName, null)
+                try {
+                    activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(activity, R.string.settings_activity_permission_settings_unavailable, Toast.LENGTH_SHORT).show()
+                }
+            }
+            else -> launcher.launch(permission)
+        }
+    }
+
+    if (showRationale) {
+        AlertDialog(
+            onDismissRequest = { showRationale = false },
+            title = { Text(stringResource(R.string.settings_adaptive_background_refresh)) },
+            text = { Text(stringResource(R.string.settings_activity_permission_description)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRationale = false
+                        launcher.launch(permission)
+                    },
+                ) {
+                    Text(stringResource(R.string.allow))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRationale = false }) {
+                    Text(stringResource(R.string.dismiss))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun BackgroundActivityPermissionContent(
+    isGranted: Boolean,
+    needsAppSettings: Boolean,
+    onAction: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xxs)) {
+        Text(
+            text = stringResource(R.string.settings_adaptive_background_refresh),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(
+            text = stringResource(
+                if (isGranted) R.string.settings_activity_permission_granted
+                else R.string.settings_activity_permission_description
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (!isGranted) {
+            TextButton(onClick = onAction) {
+                Text(stringResource(
+                    if (needsAppSettings) R.string.settings_activity_permission_open_settings
+                    else R.string.settings_activity_permission_allow
+                ))
             }
         }
     }
@@ -374,6 +479,9 @@ fun SettingsPreview() {
         SettingsScreen(
             maxRefreshRate = 60f,
             versionName = "Preview",
+            backgroundActivityPermission = {
+                BackgroundActivityPermissionContent(isGranted = false, needsAppSettings = false, onAction = {})
+            },
             viewState = SettingsViewModel.ViewState(
                 isLocationServiceRunning = true,
                 isSharingEnabled = true,

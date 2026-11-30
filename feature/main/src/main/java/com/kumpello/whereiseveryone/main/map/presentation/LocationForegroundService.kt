@@ -1,11 +1,16 @@
 package com.kumpello.whereiseveryone.main.map.presentation
 
+import com.kumpello.whereiseveryone.feature.main.location.BackgroundMotion
 import com.kumpello.whereiseveryone.feature.main.location.LocationService
 import com.kumpello.whereiseveryone.feature.main.location.LocationServiceProxy
+import com.kumpello.whereiseveryone.feature.main.location.LocationTelemetryTracker
 import com.kumpello.whereiseveryone.feature.main.location.LocationUpload
+import com.kumpello.whereiseveryone.feature.main.location.hasActivityRecognitionPermission
+import com.kumpello.whereiseveryone.feature.main.location.observeBackgroundMotion
 import com.kumpello.whereiseveryone.feature.main.location.sendLocationWithRetry
 import com.kumpello.whereiseveryone.data.device.BatteryTelemetryMonitor
 import com.kumpello.whereiseveryone.data.device.chargingStatus
+import com.kumpello.whereiseveryone.data.diagnostics.DiagnosticsReporter
 import com.kumpello.whereiseveryone.feature.main.location.resolveLocationUpdateType
 import com.kumpello.whereiseveryone.feature.main.location.shouldAcquireLocations
 import com.kumpello.whereiseveryone.feature.main.location.uploadIntervalMillis
@@ -26,6 +31,7 @@ import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.google.android.gms.location.ActivityRecognitionClient
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.Granularity.GRANULARITY_FINE
 import com.google.android.gms.location.LocationCallback
@@ -45,6 +51,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -63,14 +70,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 import timber.log.Timber
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class LocationForegroundService : Service(), LocationServiceProxy.LocationServiceDelegate {
     private val mainActivityIntentFactory: MainActivityIntentFactory by inject()
     private val fusedLocationClient: FusedLocationProviderClient by inject()
+    private val activityRecognitionClient: ActivityRecognitionClient by inject()
     private val userLocationRepository: UserLocationRepository by inject()
     private val sendLocationUseCase: SendLocationUseCase by inject()
     private val locationServiceProxy: LocationServiceProxy by inject()
@@ -78,6 +88,7 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
     private val preferencesManager: PreferencesManager by inject()
     private val friendRequestNotifications: FriendRequestNotifications by inject()
     private val batteryTelemetryMonitor: BatteryTelemetryMonitor by inject()
+    private val diagnosticsReporter: DiagnosticsReporter by inject()
 
     private val locationSendChannel = Channel<LocationUpload>(
         capacity = Channel.CONFLATED
@@ -96,6 +107,8 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
     private val scope = CoroutineScope(Dispatchers.Main.immediate + job)
     private var locationUpdatesJob: Job? = null
     private var locationSenderJob: Job? = null
+    private var motionUpdatesJob: Job? = null
+    private var backgroundMotion = BackgroundMotion.Unknown
     private var forcedForegroundTimeoutJob: Job? = null
     private val sharingMutex = Mutex()
     private var isServiceStarted = false
@@ -186,7 +199,9 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
         batteryTelemetryMonitor.setTrackingMode("inactive")
         isServiceStarted = false
         locationServiceProxy.unregisterDelegate()
-        stopUpdates()
+        stopAcquisition()
+        stopLocationSender()
+        updateMotionRecognition(enabled = false)
         locationSendChannel.cancel()
         scope.cancel()
         super.onDestroy()
@@ -230,7 +245,9 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
         Timber.tag(TAG).d("stopService called")
         batteryTelemetryMonitor.setTrackingMode("inactive")
         isServiceStarted = false
-        stopUpdates()
+        stopAcquisition()
+        stopLocationSender()
+        updateMotionRecognition(enabled = false)
         locationSendChannel.cancel()
         scope.cancel()
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -484,68 +501,132 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
             isSharingEnabled = snapshot.isSharingEnabled,
         ))
         locationServiceProxy.updateForcedForegroundStatus(snapshot.forcedForegroundStatus)
-        val request = if (isServiceStarted && scope.isActive && shouldAcquireLocations(snapshot.isSharingEnabled, snapshot.isAppForeground)) {
+        val acquireLocations = isServiceStarted && scope.isActive &&
+            shouldAcquireLocations(snapshot.isSharingEnabled, snapshot.isAppForeground)
+        updateMotionRecognition(
+            enabled = acquireLocations && mode == LocationService.UpdateType.Background &&
+                hasActivityRecognitionPermission(),
+        )
+        val request = if (acquireLocations) {
             when (mode) {
                 LocationService.UpdateType.Charging -> getChargingRequest()
                 LocationService.UpdateType.CarMode -> getCarModeRequest()
-                LocationService.UpdateType.Foreground -> getForegroundRequest()
-                LocationService.UpdateType.Background -> getBackgroundRequest()
+                LocationService.UpdateType.Foreground -> snapshot.foregroundSettings.toLocationRequest()
+                LocationService.UpdateType.Background ->
+                    backgroundLocationSettings(snapshot.backgroundSettings, backgroundMotion).toLocationRequest()
             }
         } else null
+        val trackingMode = when (mode) {
+            LocationService.UpdateType.Charging -> "charging"
+            LocationService.UpdateType.CarMode -> "car"
+            LocationService.UpdateType.Foreground -> "foreground"
+            LocationService.UpdateType.Background -> "background"
+        }
         if (request != activeRequest || (request != null && locationUpdatesJob?.isActive != true)) {
-            stopUpdates()
-            if (request != null) startLocationUpdates(request)
+            stopAcquisition()
+            if (request != null) {
+                val locationTrackingMode = if (mode == LocationService.UpdateType.Background) {
+                    when (backgroundMotion) {
+                        BackgroundMotion.Stationary -> "background_stationary"
+                        BackgroundMotion.Walking -> "background_walking"
+                        BackgroundMotion.Unknown -> trackingMode
+                    }
+                } else trackingMode
+                startLocationUpdates(request, locationTrackingMode)
+            }
         }
         if (snapshot.isSharingEnabled && locationUpdatesJob?.isActive == true) {
             if (locationSenderJob?.isActive != true) startLocationSender()
         } else stopLocationSender()
         batteryTelemetryMonitor.setTrackingMode(
-            if (!state.value.isLocationUpdatesStarted) "inactive" else when (mode) {
-                LocationService.UpdateType.Charging -> "charging"
-                LocationService.UpdateType.CarMode -> "car"
-                LocationService.UpdateType.Foreground -> "foreground"
-                LocationService.UpdateType.Background -> "background"
-            }
+            if (state.value.isLocationUpdatesStarted) trackingMode else "inactive"
         )
         updateNotification()
     }
 
-    private fun startLocationUpdates(request: LocationRequest) {
+    private fun updateMotionRecognition(enabled: Boolean) {
+        if (!enabled) {
+            motionUpdatesJob?.cancel()
+            motionUpdatesJob = null
+            backgroundMotion = BackgroundMotion.Unknown
+        } else if (motionUpdatesJob == null) {
+            motionUpdatesJob = scope.launch(Dispatchers.Main) {
+                activityRecognitionClient.observeBackgroundMotion(this@LocationForegroundService)
+                    .catch { exception ->
+                        Timber.tag(TAG).w(exception, "Activity recognition unavailable")
+                        emit(BackgroundMotion.Unknown)
+                    }
+                    .collect { motion ->
+                        if (backgroundMotion != motion) {
+                            backgroundMotion = motion
+                            evaluateLocationState()
+                        }
+                    }
+            }
+        }
+    }
+
+    private fun startLocationUpdates(request: LocationRequest, trackingMode: String) {
         activeRequest = request
         state.update { it.copy(isLocationUpdatesStarted = true) }
-        updateNotification()
         locationUpdatesJob = scope.launch(Dispatchers.Main) {
+            val telemetry = if (diagnosticsReporter.isEnabled) {
+                LocationTelemetryTracker(this@LocationForegroundService, diagnosticsReporter, trackingMode)
+            } else null
+            var telemetryTicker: Job? = null
+            var registrationFailed = false
             try {
+                if (telemetry != null) {
+                    telemetry.start()
+                    telemetryTicker = launch {
+                        while (isActive) {
+                            delay(15.minutes)
+                            telemetry.report()
+                        }
+                    }
+                }
                 fusedLocationClient.locationUpdates(request, Looper.getMainLooper())
                     .catch { exception ->
+                        registrationFailed = true
                         Timber.tag(TAG).e(exception, "Unable to receive location updates")
                     }
                     .collect { location ->
-                        if (location.time <= (latestLocation?.time ?: 0L)) return@collect
-                        Timber.tag(TAG).d("Emitting location update")
+                        if (location.elapsedRealtimeNanos <= (latestLocation?.elapsedRealtimeNanos ?: -1L)) {
+                            return@collect
+                        }
+                        val reportDue = telemetry?.recordFix(location) == true
                         latestLocation = location
                         locationServiceProxy.updateLocation(location)
                         if (state.value.isSharingEnabled) {
                             locationSendChannel.send(LocationUpload(location, isCarMode = state.value.isCarMode))
                         }
+                        if (reportDue) telemetry.report()
                     }
             } finally {
+                telemetryTicker?.cancel()
                 // A cancelled collection must not reset a replacement collection's state.
                 if (locationUpdatesJob === coroutineContext[Job]) {
-                    stopUpdates()
+                    stopAcquisition()
+                    stopLocationSender()
+                    updateMotionRecognition(enabled = false)
                     batteryTelemetryMonitor.setTrackingMode("inactive")
                     updateNotification()
+                }
+                if (telemetry != null) {
+                    withContext(NonCancellable) {
+                        telemetryTicker?.join()
+                        telemetry.finish(registrationFailed)
+                    }
                 }
             }
         }
     }
 
-    private fun stopUpdates() {
+    private fun stopAcquisition() {
         activeRequest = null
         val updates = locationUpdatesJob
         locationUpdatesJob = null
         updates?.cancel()
-        stopLocationSender()
         state.update { it.copy(isLocationUpdatesStarted = false) }
     }
 
@@ -615,22 +696,13 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
         .setMaxUpdateAgeMillis(0L)
         .build()
 
-    private fun getForegroundRequest() = LocationRequest.Builder(state.value.foregroundSettings.interval)
+    private fun State.LocationRequestSettings.toLocationRequest() = LocationRequest.Builder(interval)
         .setGranularity(GRANULARITY_FINE)
         .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
         .setWaitForAccurateLocation(true)
-        .setMaxUpdateAgeMillis(state.value.foregroundSettings.maxAge)
-        .setMinUpdateIntervalMillis(state.value.foregroundSettings.minInterval)
-        .setMaxUpdateDelayMillis(state.value.foregroundSettings.maxDelay)
-        .build()
-
-    private fun getBackgroundRequest() = LocationRequest.Builder(state.value.backgroundSettings.interval)
-        .setGranularity(GRANULARITY_FINE)
-        .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
-        .setWaitForAccurateLocation(true)
-        .setMaxUpdateAgeMillis(state.value.backgroundSettings.maxAge)
-        .setMinUpdateIntervalMillis(state.value.backgroundSettings.minInterval)
-        .setMaxUpdateDelayMillis(state.value.backgroundSettings.maxDelay)
+        .setMaxUpdateAgeMillis(maxAge)
+        .setMinUpdateIntervalMillis(minInterval)
+        .setMaxUpdateDelayMillis(maxDelay)
         .build()
 
     private suspend fun getLastLocation(): Location? {
@@ -660,10 +732,10 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
             maxAge = 5_000L,
         ),
         val backgroundSettings: LocationRequestSettings = LocationRequestSettings(
-            interval = 600_000L,
-            minInterval = 300_000L,
+            interval = 300_000L,
+            minInterval = 150_000L,
             maxDelay = 900_000L,
-            maxAge = 300_000L
+            maxAge = 150_000L
         ),
         val isLocationUpdatesStarted: Boolean = false,
         val isSharingEnabled: Boolean = false,
@@ -687,6 +759,24 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
         const val ACTION_KILL_SERVICE = "KILL_LOCATION_SERVICE"
     }
 
+}
+
+internal fun backgroundLocationSettings(
+    fallback: LocationForegroundService.State.LocationRequestSettings,
+    motion: BackgroundMotion,
+): LocationForegroundService.State.LocationRequestSettings = when (motion) {
+    BackgroundMotion.Stationary -> fallback.copy(
+        interval = 750_000L,
+        minInterval = 600_000L,
+        maxDelay = 0L,
+    )
+    BackgroundMotion.Walking -> fallback.copy(
+        interval = 150_000L,
+        minInterval = 120_000L,
+        maxDelay = 0L,
+        maxAge = 75_000L,
+    )
+    BackgroundMotion.Unknown -> fallback
 }
 
 internal fun FusedLocationProviderClient.locationUpdates(

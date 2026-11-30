@@ -113,6 +113,12 @@
     <string name="settings_stop_sharing_location">Stop sharing location</string>
     <string name="settings_start_sharing_location">Start sharing location</string>
     <string name="settings_delete_location_data">Delete your location data</string>
+    <string name="settings_adaptive_background_refresh">Adaptive background refresh</string>
+    <string name="settings_activity_permission_description">Allow Physical activity access to refresh your shared location more often while walking and less often while stationary.</string>
+    <string name="settings_activity_permission_granted">Physical activity access granted.</string>
+    <string name="settings_activity_permission_allow">Allow Physical activity access</string>
+    <string name="settings_activity_permission_open_settings">Open Android app settings</string>
+    <string name="settings_activity_permission_settings_unavailable">Could not open Android app settings.</string>
     <string name="nfc_not_supported">NFC is not supported on this device</string>
     <string name="nfc_disabled">NFC is disabled, please enable it in settings</string>
     <string name="nfc_sharing_title">NFC Sharing</string>

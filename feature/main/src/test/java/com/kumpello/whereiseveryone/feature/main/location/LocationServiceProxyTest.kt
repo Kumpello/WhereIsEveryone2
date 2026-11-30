@@ -16,6 +16,16 @@ class LocationServiceProxyTest {
     @get:Rule val mainDispatcherRule = MainDispatcherRule()
 
     @Test
+    fun `a service restarted without an Activity uses background visibility`() {
+        val service = LocationServiceProxy(mockk<Context>(relaxed = true))
+        val delegate = mockk<LocationServiceProxy.LocationServiceDelegate>(relaxed = true)
+
+        service.registerDelegate(delegate)
+
+        verify(exactly = 1) { delegate.setAppForeground(false) }
+    }
+
+    @Test
     fun `binding uses latest Activity visibility and forwards subsequent changes`() {
         val service = LocationServiceProxy(mockk<Context>(relaxed = true))
         val delegate = mockk<LocationServiceProxy.LocationServiceDelegate>(relaxed = true)

@@ -81,23 +81,34 @@ The external API contracts are documented by Mapbox's
 | Charging/full battery | 0 ms, fastest supported, no batching | At most one per second |
 | Car mode, foreground or background | 1 second, no batching | At most one per second |
 | Normal foreground | 5 seconds, no batching | At most one per 5 seconds |
-| Background | Existing 10-minute request | At most one per 5 seconds when fixes arrive |
+| Background, stationary | 12 minutes 30 seconds, no batching | At most one per 5 seconds when fixes arrive |
+| Background, walking or running | 2 minutes 30 seconds, no batching | At most one per 5 seconds when fixes arrive |
+| Background, activity unknown or unavailable | 5 minutes, with up to 15 minutes of delivery delay | At most one per 5 seconds when fixes arrive |
 
-Friends polling uses a one-second interval while connected to power (charging or
-full battery) and the existing 15-second interval otherwise. Plugging in or
-unplugging immediately restarts polling with the new interval; retries use the
-same interval. Each delay follows completion of the previous fetch, so slow
-requests do not overlap. Power observation runs with the friends subscription
-independently of the location service and stops with polling.
+The map and proximity alerts share one friends poller per signed-in session.
+It waits one second between requests while connected to power (charging or full
+battery) and 15 seconds otherwise. A power change restarts polling with the new
+interval. Retries use the current interval, and each delay follows the previous
+fetch so requests do not overlap. Polling stops five seconds after the last
+subscriber leaves or immediately when the session ends. Proximity alerts use
+friends' fixes that are less than 30 minutes old.
 
 `LocationForegroundService` owns one state and resolves acquisition priority as
 Charging → Car Mode → Foreground → Background. Activity visibility, charging,
 the saved car preference, forced foreground, and sharing all enter the same
-evaluation path. A changed request restarts acquisition; a sharing change only
-starts or stops the uploader when the location request is unchanged. On unplugging,
+evaluation path. A changed request restarts acquisition. The uploader keeps
+running across request changes while sharing is active. On unplugging,
 the service returns to Car Mode when enabled, otherwise current Activity visibility
 and forced foreground determine Foreground or Background. A charging change never
 starts a stopped service or enables sharing.
+
+In Background, the service requests Physical activity samples from Google Play
+services about once a minute while location sharing is active. Confident stationary
+and on-foot detections select their respective requests. Uncertain detections, other
+activities, missing permission, and unavailable recognition use the five-minute
+fallback. Android 10 and later users can grant Physical activity access in the app's
+Settings. Activity samples stay on the device. The fallback can batch delivery on
+supported devices, and the service processes the newest fix in a delivered batch.
 
 With sharing paused, the service supplies local fixes to the visible map in every
 mode, but uploads nothing to our backend. Local acquisition stops when the Activity

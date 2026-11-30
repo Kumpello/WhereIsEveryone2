@@ -47,6 +47,8 @@ class DiagnosticsReporter internal constructor(
     private val uploadSignal = Channel<Unit>(Channel.CONFLATED)
     @Volatile private var trackingMode = "unknown"
 
+    val isEnabled: Boolean get() = enabled
+
     fun start() {
         if (!enabled || !started.compareAndSet(false, true)) return
         scope.launch { persistQueuedEvents() }
@@ -97,6 +99,20 @@ class DiagnosticsReporter internal constructor(
             trackingMode = trackingMode.takeIf { it in MODES } ?: "unknown",
             component = "BatteryTelemetry",
             battery = sample,
+        )
+        pending.trySend(QueuedEvent(event, currentOwner()))
+    }
+
+    fun reportLocation(sample: LocationTelemetry, trackingMode: String) {
+        if (!enabled) return
+        val event = TelemetryEvent(
+            eventId = UUID.randomUUID().toString(),
+            occurredAt = now(),
+            type = LOCATION_TYPE,
+            appVersion = appVersion.take(64),
+            trackingMode = trackingMode.takeIf { it in MODES } ?: "unknown",
+            component = "LocationTelemetry",
+            location = sample,
         )
         pending.trySend(QueuedEvent(event, currentOwner()))
     }
@@ -234,6 +250,12 @@ class DiagnosticsReporter internal constructor(
                 storageMutex.withLock { dao.delete(listOf(id)) }
                 continue
             }
+            // An older backend rejects new event shapes and modes with a batch-wide HTTP 400.
+            if (events.isNotEmpty() &&
+                requiresLocationTelemetrySupport(events.first()) != requiresLocationTelemetrySupport(event)
+            ) {
+                break
+            }
             val candidate = batchAdapter.toJson(TelemetryBatch(events + event))
             if (candidate.toByteArray(Charsets.UTF_8).size > MAX_BATCH_BYTES) {
                 // A row too large on its own can never fit in a later batch.
@@ -247,6 +269,9 @@ class DiagnosticsReporter internal constructor(
         return payload?.let { UploadBatch(it, eventIds) }
     }
 
+    private fun requiresLocationTelemetrySupport(event: TelemetryEvent): Boolean =
+        event.type == LOCATION_TYPE || event.trackingMode in MOTION_MODES
+
     private fun currentOwner(): String? = ownerFromToken(preferences.peek(PreferencesKey.AuthToken))
 
     private companion object {
@@ -257,7 +282,9 @@ class DiagnosticsReporter internal constructor(
         const val RETENTION_MS = 7 * 24 * 60 * 60_000L
         val PERMANENT_FAILURE_CODES = setOf(400, 413, 422)
         val PREVIOUS_EXIT_REASONS = setOf("NativeCrash", "ApplicationNotResponding")
-        val MODES = setOf("charging", "car", "foreground", "background", "inactive", "unknown")
+        const val LOCATION_TYPE = "location"
+        val MOTION_MODES = setOf("background_stationary", "background_walking")
+        val MODES = setOf("charging", "car", "foreground", "background", "inactive", "unknown") + MOTION_MODES
     }
 
     private data class QueuedEvent(val event: TelemetryEvent, val ownerId: String?)

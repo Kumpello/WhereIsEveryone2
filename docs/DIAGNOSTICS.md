@@ -1,7 +1,8 @@
 # Production diagnostics
 
-Release builds collect battery intervals and Timber WARN/ERROR/ASSERT reports.
-Debug builds keep ordinary Logcat logging and do not collect or upload diagnostics.
+Release builds collect location measurements, battery intervals, and Timber
+WARN/ERROR/ASSERT reports. Debug builds keep ordinary Logcat logging and do not
+collect or upload diagnostics.
 
 ## Battery intervals
 
@@ -16,6 +17,51 @@ These are **whole-device battery changes during a mode**, not an estimate of
 energy consumed exclusively by this app. Charging intervals must be analyzed
 separately from discharging intervals. Missing charge counters are omitted.
 Process death ends sampling; intervals are not extrapolated across restarts.
+
+## Location measurements
+
+Location reports group delivered fixes by the active request. They identify
+`background_stationary`, `background_walking`, and the `background` fallback
+separately. A window closes after 15 minutes, when its sample limit is reached, or
+when the request ends. Measurements contain counts and summaries without
+coordinates, raw motion events, or individual fix timestamps.
+
+- **Acquisition latency** measures elapsed time from registering a location
+  request to the first accepted fix. Each request contributes one outcome.
+  A registration failure or a first fix taking 60 seconds or more counts as an
+  unsuccessful acquisition. A request replaced or stopped before that deadline
+  without a result contributes no outcome. Divide unsuccessful acquisitions by
+  acquisitions for the failure rate.
+- **Estimated accuracy** is Android's reported horizontal accuracy in metres.
+  The average and nearest-rank p95 use fixes with a valid accuracy estimate.
+  Divide the count at or below 20 metres by the accuracy sample count to get the
+  percentage meeting the target.
+- **Delivery intervals** use monotonic time between fixes accepted by the service
+  within the same request. A batch contributes its newest fix. Intervals can span
+  two reporting windows, and each window reports its average and nearest-rank p95.
+- **GNSS active time** is device-wide GNSS session duration observed through
+  Android's status callbacks. Coverage depends on foreground location access,
+  the provider, and device support. Windows without a reliable observation omit
+  this measurement. See [GNSS status callbacks](https://developer.android.com/reference/android/location/GnssStatus.Callback).
+- **Battery energy** is device-wide energy depletion in nanowatt-hours during an
+  unplugged window, when the device exposes a usable energy counter.
+  See [BatteryManager energy counter](https://developer.android.com/reference/android/os/BatteryManager#BATTERY_PROPERTY_ENERGY_COUNTER).
+
+A continuous fused location request exposes first-fix latency and delivery
+intervals. Its public API provides no start time for each subsequent fix.
+
+### Measuring CPU wake locks on a device
+
+The app cannot read the privileged wake-lock durations for itself or Play
+services. Use wireless ADB on an unplugged test device and capture
+`adb shell dumpsys batterystats --checkin` before and after a controlled window.
+Compare the partial wake-lock time in the `wl` records by UID and wake-lock name.
+Run stationary and walking windows separately under comparable conditions. For
+overlapping locks or Play services attribution, capture an Android system trace
+and use Perfetto's `android.app_wakelocks` module to inspect work attribution
+and overlapping intervals. Keep these system captures local.
+See [Android battery statistics](https://developer.android.com/tools/dumpsys#battery)
+and [Perfetto wake-lock analysis](https://perfetto.dev/docs/analysis/stdlib-docs#android-app-wakelocks).
 
 ## Failures
 
@@ -72,8 +118,11 @@ and expiration can drop nonfatal reports.
 
 The backend stores events separately in `telemetry_events`, with a unique
 `(user_id, event_id)` index and a 30-day TTL based on server receipt time.
-MongoDB TTL deletion is asynchronous. Deploy the backend endpoint before enabling
-the corresponding release; this change does not deploy either application.
+MongoDB TTL deletion is asynchronous. Deploy the backend with support for the
+`location` event and its tracking modes before rolling out the corresponding app
+release. The client sends new-format events in separate batches so older servers
+can reject them independently of legacy diagnostics. Location events use the
+existing queue, collection, and retention policy.
 
 ## Database upgrades
 

@@ -1,5 +1,7 @@
 package com.kumpello.whereiseveryone.feature.main.di
 
+import com.google.android.gms.location.ActivityRecognition
+import com.google.android.gms.location.ActivityRecognitionClient
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.kumpello.whereiseveryone.feature.main.ui.permissions.GetNeededPermissionsUseCase
@@ -103,6 +105,7 @@ val mainModule = module {
     single<FusedLocationProviderClient> {
         LocationServices.getFusedLocationProviderClient(androidContext())
     }
+    single<ActivityRecognitionClient> { ActivityRecognition.getClient(androidContext()) }
 
     single { ProximityManager(get(), get(), get()) }
 

@@ -123,8 +123,81 @@ class FriendsStateRepositoryTest {
             cancelAndIgnoreRemainingEvents()
         }
 
+        runCurrent()
         coVerify { friendDao.insertFriends(any()) }
         friendsManager.cancel()
+    }
+
+    @Test
+    fun `concurrent consumers share one cache read, poller and cache write`() = runTest {
+        val charging = MutableStateFlow(false)
+        val manager = FriendsStateRepository(
+            friendsRepository, friendDao, StandardTestDispatcher(testScheduler), charging,
+        )
+        val cached = CompletableDeferred<List<FriendDatabaseEntity>>()
+        val fresh = CompletableDeferred<FriendsResponse>()
+        coEvery { friendDao.getFriends() } coAnswers { cached.await() }
+        coEvery { friendsRepository.getFriends() } coAnswers { fresh.await() }
+
+        try {
+            val first = async { manager.observeFriends() }
+            val second = async { manager.observeFriends() }
+            runCurrent()
+            coVerify(exactly = 1) { friendDao.getFriends() }
+
+            cached.complete(listOf(FriendDatabaseEntity("cached", "status", "accepted", null, null)))
+            val freshFriends = FriendsResponse.FriendsData(emptyList())
+            first.await().test {
+                val firstCollector = this
+                second.await().test {
+                    assertEquals(firstCollector.awaitItem(), awaitItem())
+                    runCurrent()
+                    assertEquals(1, charging.subscriptionCount.value)
+                    coVerify(exactly = 1) { friendsRepository.getFriends() }
+
+                    fresh.complete(freshFriends)
+                    assertEquals(freshFriends, firstCollector.awaitItem())
+                    assertEquals(freshFriends, awaitItem())
+                    cancelAndIgnoreRemainingEvents()
+                }
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            runCurrent()
+            coVerify(exactly = 1) { friendDao.getFriends() }
+            coVerify(exactly = 1) { friendDao.insertFriends(any()) }
+        } finally {
+            manager.cancel()
+        }
+    }
+
+    @Test
+    fun `session reset discards an earlier in flight cache read`() = runTest {
+        val manager = FriendsStateRepository(friendsRepository, friendDao, StandardTestDispatcher(testScheduler))
+        val staleCache = CompletableDeferred<List<FriendDatabaseEntity>>()
+        val newCache = FriendDatabaseEntity("new-session", "status", "accepted", null, null)
+        coEvery { friendDao.getFriends() } coAnswers { staleCache.await() } andThen listOf(newCache)
+        coEvery { friendsRepository.getFriends() } returns FriendsResponse.FriendsData(emptyList())
+
+        try {
+            val previous = async { manager.observeFriends() }
+            runCurrent()
+            manager.cancel()
+            staleCache.complete(listOf(FriendDatabaseEntity("previous-session", "status", "accepted", null, null)))
+
+            previous.await().test { awaitComplete() }
+            coVerify(exactly = 0) { friendsRepository.getFriends() }
+            manager.observeFriends().test {
+                val cached = awaitItem() as FriendsResponse.FriendsData
+                assertEquals("new-session", cached.positions.single().username)
+                assertEquals(FriendsResponse.FriendsData(emptyList()), awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+            coVerify(exactly = 2) { friendDao.getFriends() }
+            coVerify(exactly = 1) { friendsRepository.getFriends() }
+        } finally {
+            manager.cancel()
+        }
     }
 
     @Test

@@ -37,5 +37,5 @@ val commonModule = module {
     single<RestoreCredentialClient> { AndroidRestoreCredentialClient(androidContext()) }
     single { RestoreCredentialsManager(get(), get(), get(), get(), androidContext().packageName) }
     single { RefreshTokenUseCase(get(), get(), get(), get()) }
-    single { LogoutUseCase(get(), get(), get()) }
+    single { LogoutUseCase(get(), get(), get(), get()) }
 }

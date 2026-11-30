@@ -28,7 +28,7 @@ class ProximityManagerTest {
     private val preferencesManager: PreferencesManager = mockk()
 
     @Test
-    fun `observeNearbyFriends filters friends based on threshold`() = runTest {
+    fun `observeNearbyFriends filters by distance and fix age`() = runTest {
         val proximityManager = ProximityManager(locationService, friendsManager, preferencesManager, StandardTestDispatcher(testScheduler))
         val userLocation = mockk<Location> {
             every { latitude } returns 0.0
@@ -36,12 +36,16 @@ class ProximityManagerTest {
             every { altitude } returns 0.0
         }
         
-        // Approx 111km away (1 deg lat)
-        val farFriend = FriendData("far", "", "accepted", UserInfo(1.0, 0.0, 0f, 0.0, 0f, 0f, 0L), 0L)
-        // Same spot
-        val nearFriend = FriendData("near", "", "accepted", UserInfo(0.0, 0.0, 0f, 0.0, 0f, 0f, 0L), 0L)
+        val now = System.currentTimeMillis()
+        val farFriend = FriendData("far", "", "accepted", UserInfo(1.0, 0.0, 0f, 0.0, 0f, 0f, now), 0L)
+        val nearFriend = FriendData(
+            "near", "", "accepted", UserInfo(0.0, 0.0, 0f, 0.0, 0f, 0f, now - 20 * 60_000L), 0L,
+        )
+        val staleFriend = FriendData(
+            "stale", "", "accepted", UserInfo(0.0, 0.0, 0f, 0.0, 0f, 0f, now - 35 * 60_000L), 0L,
+        )
         
-        val friendsResponse = FriendsResponse.FriendsData(listOf(farFriend, nearFriend))
+        val friendsResponse = FriendsResponse.FriendsData(listOf(farFriend, nearFriend, staleFriend))
 
         every { locationService.observeLocation() } returns MutableStateFlow(userLocation)
         coEvery { friendsManager.observeFriends() } returns flowOf(friendsResponse)
@@ -63,7 +67,7 @@ class ProximityManagerTest {
         val far = gpsFix(1.0)
         every { locationService.observeLocation() } returns locations
         coEvery { friendsManager.observeFriends() } returns flowOf(FriendsResponse.FriendsData(listOf(
-            FriendData("near", "", "accepted", UserInfo(0.0, 0.0, 0f, 0.0, 0f, 0f, 0L), 0L)
+            FriendData("near", "", "accepted", UserInfo(0.0, 0.0, 0f, 0.0, 0f, 0f, System.currentTimeMillis()), 0L)
         )))
         every { preferencesManager.observe(PreferencesKey.ProximityDistance) } returns flowOf(1000)
         val manager = ProximityManager(locationService, friendsManager, preferencesManager, StandardTestDispatcher(testScheduler))

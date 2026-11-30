@@ -1,11 +1,15 @@
 package com.kumpello.whereiseveryone.feature.main.location
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Assert.assertNull
+import com.google.android.gms.location.DetectedActivity
 import com.kumpello.whereiseveryone.data.model.LocationData
+import com.kumpello.whereiseveryone.main.map.presentation.LocationForegroundService
+import com.kumpello.whereiseveryone.main.map.presentation.backgroundLocationSettings
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class LocationRefreshPolicyTest {
     @Test
@@ -39,6 +43,31 @@ class LocationRefreshPolicyTest {
         assertEquals(1_000L, LocationService.UpdateType.Charging.uploadIntervalMillis())
         assertEquals(5_000L, LocationService.UpdateType.Foreground.uploadIntervalMillis())
         assertEquals(5_000L, LocationService.UpdateType.Background.uploadIntervalMillis())
+    }
+
+    @Test
+    fun `only confident stationary and on-foot activity selects an adaptive profile`() {
+        assertEquals(BackgroundMotion.Stationary, classifyBackgroundMotion(DetectedActivity.STILL, 75))
+        assertEquals(BackgroundMotion.Walking, classifyBackgroundMotion(DetectedActivity.WALKING, 90))
+        assertEquals(BackgroundMotion.Walking, classifyBackgroundMotion(DetectedActivity.ON_FOOT, 90))
+        assertEquals(BackgroundMotion.Walking, classifyBackgroundMotion(DetectedActivity.RUNNING, 90))
+        assertEquals(BackgroundMotion.Unknown, classifyBackgroundMotion(DetectedActivity.STILL, 74))
+        assertEquals(BackgroundMotion.Unknown, classifyBackgroundMotion(DetectedActivity.IN_VEHICLE, 95))
+    }
+
+    @Test
+    fun `background profiles use the requested cadences and preserve the unknown fallback`() {
+        val fallback = LocationForegroundService.State().backgroundSettings
+
+        assertSame(fallback, backgroundLocationSettings(fallback, BackgroundMotion.Unknown))
+        assertEquals(
+            fallback.copy(interval = 750_000L, minInterval = 600_000L, maxDelay = 0L),
+            backgroundLocationSettings(fallback, BackgroundMotion.Stationary),
+        )
+        assertEquals(
+            fallback.copy(interval = 150_000L, minInterval = 120_000L, maxDelay = 0L, maxAge = 75_000L),
+            backgroundLocationSettings(fallback, BackgroundMotion.Walking),
+        )
     }
 
     @Test

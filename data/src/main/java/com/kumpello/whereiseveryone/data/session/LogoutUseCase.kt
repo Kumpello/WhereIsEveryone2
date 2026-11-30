@@ -1,6 +1,7 @@
 package com.kumpello.whereiseveryone.data.session
 
 import com.kumpello.whereiseveryone.data.local.database.AppDatabase
+import com.kumpello.whereiseveryone.data.repository.FriendsStateRepository
 import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesManager
 import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesKey
 import com.kumpello.whereiseveryone.data.restore.RestoreCredentialsManager
@@ -13,6 +14,7 @@ class LogoutUseCase internal constructor(
     private val preferencesManager: PreferencesManager,
     private val appDatabase: AppDatabase,
     private val restoreCredentialsManager: RestoreCredentialsManager,
+    private val friendsStateRepository: FriendsStateRepository,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     suspend fun execute(
@@ -30,7 +32,7 @@ class LogoutUseCase internal constructor(
             preferencesManager.clearSession()
         }
         try {
-            appDatabase.clearSessionData()
+            friendsStateRepository.clearSessionCache(appDatabase::clearSessionData)
         } finally {
             restoreCredentialsManager.clear()
         }

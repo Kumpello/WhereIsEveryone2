@@ -47,7 +47,7 @@ class LocationServiceProxy(private val context: Context) : LocationService, Devi
     private val pendingObservers = ConcurrentHashMap<PendingIntent, LocationObserver>()
 
     private var stopRequested = false
-    private var appForeground = true
+    private var appForeground = false
 
     fun registerDelegate(delegate: LocationServiceDelegate) {
         Timber.tag(TAG).d("Registering service delegate")

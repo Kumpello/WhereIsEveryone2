@@ -61,6 +61,69 @@ class DiagnosticsReporterTest {
         reporter.close()
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `location summaries preserve ownership and isolate legacy reports on rejection`() = runTest {
+        val queue = QueueDao()
+        val now = 1_700_000_000_000L
+        val legacy = row(occurredAt = now + 1)
+        queue.insert(legacy)
+        every { preferences.peek(PreferencesKey.AuthToken) } returns token
+        every { preferences.observe(PreferencesKey.AuthToken) } returns emptyFlow()
+        coEvery { preferences.get(PreferencesKey.AuthToken) } returns token
+        val reporter = DiagnosticsReporter(
+            queue, api, preferences, CrashReportStore(temporaryFolder.newFile(), "0.9"),
+            "0.9", true, moshi, scope = backgroundScope, now = { now },
+        )
+        val sample = LocationTelemetry(
+            durationMs = 900_000L,
+            acquisitions = 3,
+            unsuccessfulAcquisitions = 1,
+            latencySampleCount = 2,
+            averageAcquisitionLatencyMs = 200L,
+            p95AcquisitionLatencyMs = 240L,
+            accuracySampleCount = 2,
+            averageAccuracyMeters = 10.5,
+            p95AccuracyMeters = 12.0,
+            fixesWithin20Meters = 2,
+            intervalSampleCount = 1,
+            averageDeliveryIntervalMs = 150_000L,
+            p95DeliveryIntervalMs = 150_000L,
+        )
+        val uploaded = mutableListOf<TelemetryEvent>()
+        coEvery { api.upload("Bearer $token", any()) } answers {
+            val body = secondArg<RequestBody>().let { request -> Buffer().also(request::writeTo).readUtf8() }
+            val event = moshi.adapter(TelemetryBatch::class.java).fromJson(body)!!.events.single()
+            uploaded += event
+            if (event.type == "location") {
+                Response.error(400, "".toResponseBody("text/plain".toMediaType()))
+            } else {
+                Response.success(Unit)
+            }
+        }
+
+        reporter.reportLocation(sample, trackingMode = "background_walking")
+        reporter.start()
+        runCurrent()
+
+        val locationRow = queue.events.values.single { it.id != legacy.id }
+        assertEquals(owner, locationRow.ownerId)
+        assertTrue(locationRow.payload.contains("\"p95_acquisition_latency_ms\":240"))
+        assertFalse(locationRow.payload.contains("\"gnss_active_ms\""))
+        assertFalse(legacy.payload.contains("\"location\""))
+
+        assertTrue(reporter.flush())
+        assertEquals(setOf(legacy.id), queue.events.keys)
+        assertTrue(reporter.flush())
+        assertTrue(queue.events.isEmpty())
+
+        val location = uploaded[0]
+        assertEquals("background_walking", location.trackingMode)
+        assertEquals(sample, location.location)
+        assertEquals(legacy.id, uploaded[1].eventId)
+        reporter.close()
+    }
+
     @Test
     fun `network and server failures retain events for retry with same IDs`() = runTest {
         val row = row()
