@@ -34,8 +34,14 @@ class MapScreenViewModel(
     override fun reduce(state: State, event: Event): ReducerResult<State, Event, Action> {
         return when (event) {
             is Event.OnIncomingFriendRequestsUpdate -> state.copy(incomingFriendRequestCount = event.count).toResult()
-            Event.OpenIncomingFriendRequests -> state.copy(openIncomingFriendRequests = true).toResult()
-            Event.IncomingFriendRequestsOpened -> state.copy(openIncomingFriendRequests = false).toResult()
+            is Event.OpenNotificationDestination -> state.copy(pendingNotificationDestination = event.destination).toResult()
+            is Event.NotificationDestinationOpened -> {
+                if (state.pendingNotificationDestination == event.destination) {
+                    state.copy(pendingNotificationDestination = null).toResult()
+                } else {
+                    state.toResult()
+                }
+            }
             is Event.SetPermissions -> state.copy(permissionsState = event.permissions).toResult()
 
             Event.OnPermissionAllow -> state.copy(permissionNotificationShown = true).toResult(
@@ -88,7 +94,7 @@ class MapScreenViewModel(
             isForcedForegroundEnabled = isForcedForegroundEnabled,
             forcedForegroundEndTime = forcedForegroundEndTime,
             incomingFriendRequestCount = incomingFriendRequestCount,
-            openIncomingFriendRequests = openIncomingFriendRequests,
+            pendingNotificationDestination = pendingNotificationDestination,
         )
     }
 
@@ -105,8 +111,8 @@ class MapScreenViewModel(
 
     sealed class Event {
         data class OnIncomingFriendRequestsUpdate(val count: Int) : Event()
-        data object OpenIncomingFriendRequests : Event()
-        data object IncomingFriendRequestsOpened : Event()
+        data class OpenNotificationDestination(val destination: NotificationDestination) : Event()
+        data class NotificationDestinationOpened(val destination: NotificationDestination) : Event()
         data class SetPermissions(val permissions: Map<String, Boolean>) : Event()
         data object OnPermissionAllow : Event()
         data object OnPermissionDeny : Event()
@@ -123,6 +129,11 @@ class MapScreenViewModel(
         data object NoOp : Event()
     }
 
+    enum class NotificationDestination {
+        Map,
+        IncomingFriendRequests,
+    }
+
     data class State(
         val permissionsState: Map<String, Boolean> = emptyMap(),
         val permissionNotificationShown: Boolean = false,
@@ -131,7 +142,7 @@ class MapScreenViewModel(
         val isForcedForegroundEnabled: Boolean = false,
         val forcedForegroundEndTime: Long? = null,
         val incomingFriendRequestCount: Int = 0,
-        val openIncomingFriendRequests: Boolean = false,
+        val pendingNotificationDestination: NotificationDestination? = null,
     )
 
     @Immutable
@@ -143,6 +154,6 @@ class MapScreenViewModel(
         val isForcedForegroundEnabled: Boolean,
         val forcedForegroundEndTime: Long?,
         val incomingFriendRequestCount: Int = 0,
-        val openIncomingFriendRequests: Boolean = false,
+        val pendingNotificationDestination: NotificationDestination? = null,
     )
 }

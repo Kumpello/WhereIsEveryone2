@@ -1,19 +1,26 @@
 <resources>
-    <string name="notification_title">WhereIsEveryone</string>
-    <string name="notification_message">Your location your now shared by WhereIsEveryone</string>
-    <string name="notification_subtext">This is service sharing location to your friends in WhereIsEveryone app</string>
-    <string name="ticker_text">dupa</string>
-    <string name="notification_status_running">Status: Running</string>
-    <string name="notification_status_stopped">Status: Stopped</string>
-    <string name="last_sent_format">Last sent: %s ago</string>
-    <string name="last_sent_just_now">Last sent: just now</string>
-    <string name="last_sent_never">Last sent: never</string>
-    <string name="kill_service">Kill Service</string>
-    <string name="proximity_alert_title">Friends Nearby!</string>
-    <string name="proximity_alert_content">Nearby: %s</string>
-    <string name="proximity_alert_joined">%s is now nearby!</string>
-    <string name="proximity_alert_left">%s is no longer nearby</string>
-    <string name="proximity_channel_name">Proximity Alerts</string>
+    <string name="notification_sharing_active">Sharing your location</string>
+    <string name="notification_sharing_paused">Location sharing paused</string>
+    <string name="notification_sharing_paused_body">You can still use the map.</string>
+    <string name="notification_sharing_waiting">Waiting to share location</string>
+    <string name="notification_last_shared_at">Last shared at %1$s</string>
+    <string name="notification_pause_sharing">Pause sharing</string>
+    <string name="notification_stop_updates">Stop location updates</string>
+    <plurals name="notification_people_summary">
+        <item quantity="one">%1$s and %2$d more</item>
+        <item quantity="other">%1$s and %2$d more</item>
+    </plurals>
+    <plurals name="notification_more_people">
+        <item quantity="one">%1$d more</item>
+        <item quantity="other">%1$d more</item>
+    </plurals>
+    <string name="proximity_friend_nearby">%1$s is nearby</string>
+    <plurals name="proximity_notification_title">
+        <item quantity="one">A friend is nearby</item>
+        <item quantity="other">%1$d friends nearby</item>
+    </plurals>
+    <string name="proximity_open_map">Open map</string>
+    <string name="proximity_channel_name">Nearby friends</string>
     <string name="map_placeholder">Map Placeholder</string>
     <string name="zoom_out_cd">Zoom out</string>
     <string name="zoom_in_cd">Zoom in</string>
@@ -27,10 +34,14 @@
         <item quantity="other">Friends, %1$d requests awaiting acceptance</item>
     </plurals>
     <plurals name="friend_requests_notification_title">
-        <item quantity="one">Friend request</item>
+        <item quantity="one">New friend request</item>
         <item quantity="other">%1$d friend requests</item>
     </plurals>
-    <string name="friend_requests_notification_names">Awaiting acceptance: %1$s</string>
+    <string name="friend_request_notification_from">%1$s wants to connect</string>
+    <plurals name="friend_requests_notification_review">
+        <item quantity="one">Review request</item>
+        <item quantity="other">Review requests</item>
+    </plurals>
     <string name="friend_requests_channel_name">Friend requests</string>
     <string name="settings_cd">Settings</string>
     <string name="status_label">Status</string>
@@ -86,10 +97,11 @@
     <string name="sharing_resumed_successfully">Sharing resumed successfully</string>
     <string name="error_stopping_sharing">Error occurred during stopping sharing</string>
     <string name="error_resuming_sharing">Error occurred during resuming sharing</string>
-    <string name="permissions_message">This application requires permission to show notification and to get precise location in background to be able to share your location with friends, without it you will be only able to see your friends locations.</string>
-    <string name="permissions_allow_all_the_time_warning">IMPORTANT: You MUST select \"Allow all the time\" for the location permission in your device system settings to enable background updates.</string>
+    <string name="permissions_message">Let friends see you on the map. You can pause sharing any time.</string>
+    <string name="permission_background_location_hint">Allow background location in Android settings to share while using other apps.</string>
+    <string name="permission_notifications_hint">Allow notifications for sharing status and friend alerts.</string>
+    <string name="permission_continue">Continue</string>
     <string name="allow">Allow</string>
-    <string name="deny">Deny</string>
     <string name="confirm">Confirm</string>
     <string name="dismiss">Dismiss</string>
     <string name="expand_colapse_icon">Expand/Colapse icon</string>

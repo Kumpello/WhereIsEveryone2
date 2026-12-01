@@ -7,12 +7,12 @@ class FriendRequestNotificationsTest {
     @Test
     fun `new incoming names alert including a replacement with the same count`() {
         assertEquals(
-            FriendRequestNotificationChange.Alert,
-            friendRequestNotificationChange(emptySet(), setOf("alice"), false),
+            PeopleNotificationChange.Alert,
+            peopleNotificationChange(emptySet(), setOf("alice"), false),
         )
         assertEquals(
-            FriendRequestNotificationChange.Alert,
-            friendRequestNotificationChange(setOf("alice"), setOf("bob"), true),
+            PeopleNotificationChange.Alert,
+            peopleNotificationChange(setOf("alice"), setOf("bob"), true),
         )
     }
 
@@ -20,8 +20,8 @@ class FriendRequestNotificationsTest {
     fun `unchanged requests do not notify again even after dismissal`() {
         for (isShowing in listOf(true, false)) {
             assertEquals(
-                FriendRequestNotificationChange.None,
-                friendRequestNotificationChange(setOf("alice", "bob"), setOf("bob", "alice"), isShowing),
+                PeopleNotificationChange.None,
+                peopleNotificationChange(setOf("alice", "bob"), setOf("bob", "alice"), isShowing),
             )
         }
     }
@@ -29,32 +29,32 @@ class FriendRequestNotificationsTest {
     @Test
     fun `accepting or rejecting updates remaining names quietly`() {
         assertEquals(
-            FriendRequestNotificationChange.Update,
-            friendRequestNotificationChange(setOf("alice", "bob"), setOf("bob"), true),
+            PeopleNotificationChange.Update,
+            peopleNotificationChange(setOf("alice", "bob"), setOf("bob"), true),
         )
     }
 
     @Test
     fun `removing names does not restore a dismissed notification`() {
         assertEquals(
-            FriendRequestNotificationChange.None,
-            friendRequestNotificationChange(setOf("alice", "bob"), setOf("bob"), false),
+            PeopleNotificationChange.None,
+            peopleNotificationChange(setOf("alice", "bob"), setOf("bob"), false),
         )
     }
 
     @Test
     fun `no pending requests cancels the notification including one from a previous process`() {
         assertEquals(
-            FriendRequestNotificationChange.Cancel,
-            friendRequestNotificationChange(setOf("alice"), emptySet(), true),
+            PeopleNotificationChange.Cancel,
+            peopleNotificationChange(setOf("alice"), emptySet(), true),
         )
         assertEquals(
-            FriendRequestNotificationChange.Cancel,
-            friendRequestNotificationChange(emptySet(), emptySet(), true),
+            PeopleNotificationChange.Cancel,
+            peopleNotificationChange(emptySet(), emptySet(), true),
         )
         assertEquals(
-            FriendRequestNotificationChange.None,
-            friendRequestNotificationChange(emptySet(), emptySet(), false),
+            PeopleNotificationChange.None,
+            peopleNotificationChange(emptySet(), emptySet(), false),
         )
     }
 }

@@ -210,13 +210,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        intent ?: return
         Timber.tag(TAG).d("Handling intent")
-        if (intent?.action == MainActivityIntentFactory.ACTION_OPEN_FRIEND_REQUESTS) {
-            mapScreenViewModel.trigger(MapScreenViewModel.Event.OpenIncomingFriendRequests)
+        val destination = when (intent.action) {
+            MainActivityIntentFactory.ACTION_OPEN_MAP -> MapScreenViewModel.NotificationDestination.Map
+            MainActivityIntentFactory.ACTION_OPEN_FRIEND_REQUESTS -> MapScreenViewModel.NotificationDestination.IncomingFriendRequests
+            else -> null
+        }
+        if (destination != null) {
             intent.action = null
+            mapScreenViewModel.trigger(MapScreenViewModel.Event.OpenNotificationDestination(destination))
             return
         }
-        intent?.data?.let { uri ->
+        intent.data?.let { uri ->
             Timber.tag(TAG).d("Intent contains a URI")
             if (uri.isAddFriendDeepLink()) {
                 Timber.tag(TAG).d("Handling add-friend link")
@@ -280,12 +286,14 @@ class MainActivity : ComponentActivity() {
         val transitions by rememberUpdatedState(rememberMapNavigationTransitions())
         val screenShape by rememberUpdatedState(rememberDisplayCornerShape())
         navController = controller
-        LaunchedEffect(mapScreenState.openIncomingFriendRequests) {
-            if (mapScreenState.openIncomingFriendRequests) {
-                controller.popBackStack(MainRoute.Map, inclusive = false)
+        val notificationDestination = mapScreenState.pendingNotificationDestination
+        LaunchedEffect(notificationDestination) {
+            if (notificationDestination == null) return@LaunchedEffect
+            controller.popBackStack(MainRoute.Map, inclusive = false)
+            if (notificationDestination == MapScreenViewModel.NotificationDestination.IncomingFriendRequests) {
                 controller.navigate(MainRoute.Friends(showIncomingRequests = true))
-                mapScreenViewModel.trigger(MapScreenViewModel.Event.IncomingFriendRequestsOpened)
             }
+            mapScreenViewModel.trigger(MapScreenViewModel.Event.NotificationDestinationOpened(notificationDestination))
         }
         LaunchedEffect(addFriendState.pendingLinkedFriend) {
             if (addFriendState.pendingLinkedFriend != null &&

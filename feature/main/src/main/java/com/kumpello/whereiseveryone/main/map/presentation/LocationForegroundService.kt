@@ -29,6 +29,7 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.os.Looper
+import android.text.format.DateUtils
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.ActivityRecognitionClient
@@ -43,6 +44,11 @@ import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesKey
 import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesManager
 import com.kumpello.whereiseveryone.feature.main.navigation.MainActivityIntentFactory
 import com.kumpello.whereiseveryone.feature.main.notifications.FriendRequestNotifications
+import com.kumpello.whereiseveryone.feature.main.notifications.PeopleNotificationChange
+import com.kumpello.whereiseveryone.feature.main.notifications.notificationAccentColor
+import com.kumpello.whereiseveryone.feature.main.notifications.peopleNotificationBuilder
+import com.kumpello.whereiseveryone.feature.main.notifications.peopleNotificationChange
+import com.kumpello.whereiseveryone.feature.main.notifications.setPeopleSummary
 import com.kumpello.whereiseveryone.data.model.LocationData
 import com.kumpello.whereiseveryone.data.repository.UserLocationRepository
 import com.kumpello.whereiseveryone.feature.main.domain.manager.ProximityManager
@@ -204,6 +210,7 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
         updateMotionRecognition(enabled = false)
         locationSendChannel.cancel()
         scope.cancel()
+        getSystemService(NotificationManager::class.java).cancel(proximityNotificationID)
         super.onDestroy()
     }
 
@@ -280,67 +287,56 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
     }
 
     private fun updateProximityNotification(nearbyFriends: List<String>) {
-        val currentSet = nearbyFriends.toSet()
+        val current = nearbyFriends.toSet()
         val manager = getSystemService(NotificationManager::class.java)
-        
-        if (currentSet.isEmpty()) {
-            if (previousNearbyFriends.isNotEmpty()) {
+        val isShowing = manager.activeNotifications.any { it.id == proximityNotificationID }
+        val change = peopleNotificationChange(previousNearbyFriends, current, isShowing)
+        previousNearbyFriends = current
+        when (change) {
+            PeopleNotificationChange.None -> return
+            PeopleNotificationChange.Cancel -> {
                 manager.cancel(proximityNotificationID)
-                previousNearbyFriends = emptySet()
+                return
             }
-            return
+            PeopleNotificationChange.Alert, PeopleNotificationChange.Update -> Unit
         }
 
-        val joined = currentSet - previousNearbyFriends
-        val left = previousNearbyFriends - currentSet
-        
-        val lastChange = when {
-            joined.isNotEmpty() -> getString(R.string.proximity_alert_joined, joined.joinToString(", "))
-            left.isNotEmpty() -> getString(R.string.proximity_alert_left, left.joinToString(", "))
-            else -> null
-        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+        if (!manager.areNotificationsEnabled()) return
 
-        // Only update previousNearbyFriends if there was a change to avoid losing lastChange context on same-set updates
-        if (lastChange != null) {
-            previousNearbyFriends = currentSet
-        }
+        manager.createNotificationChannel(
+            NotificationChannel(
+                proximityChannelID,
+                getString(R.string.proximity_channel_name),
+                NotificationManager.IMPORTANCE_HIGH,
+            )
+        )
 
-        createProximityNotificationChannel(manager)
-
-        val contentText = getString(R.string.proximity_alert_content, nearbyFriends.joinToString(", "))
-        val fullText = if (lastChange != null) "$lastChange\n\n$contentText" else contentText
-
+        val names = current.sorted()
+        val publicTitle = resources.getQuantityString(R.plurals.proximity_notification_title, names.size, names.size)
+        val title = if (names.size == 1) getString(R.string.proximity_friend_nearby, names.single()) else publicTitle
         val notificationIntent = mainActivityIntentFactory.create(this)
+            .setAction(MainActivityIntentFactory.ACTION_OPEN_MAP)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pendingIntent = PendingIntent.getActivity(
             this,
             proximityNotificationID,
             notificationIntent,
-            PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_IMMUTABLE,
         )
-
-        val notification = NotificationCompat.Builder(this, proximityChannelID)
-            .setContentTitle(getString(R.string.proximity_alert_title))
-            .setContentText(lastChange ?: contentText)
-            .setSmallIcon(R.drawable.ic_share_location)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(fullText))
+        val notification = peopleNotificationBuilder(proximityChannelID, R.drawable.ic_friends_nearby, publicTitle)
+            .setContentTitle(title)
             .setContentIntent(pendingIntent)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-            .setOnlyAlertOnce(false) // Allow alerting on each friend entering/leaving
+            .addAction(R.drawable.ic_friends_nearby, getString(R.string.proximity_open_map), pendingIntent)
+            .setOnlyAlertOnce(change == PeopleNotificationChange.Update)
+            .apply {
+                if (names.size > 1) setPeopleSummary(this@LocationForegroundService, names)
+            }
             .build()
 
         manager.notify(proximityNotificationID, notification)
-    }
-
-    private fun createProximityNotificationChannel(notificationManager: NotificationManager) {
-        if (notificationManager.getNotificationChannel(proximityChannelID) == null) {
-            val serviceChannel = NotificationChannel(
-                proximityChannelID,
-                getString(R.string.proximity_channel_name),
-                NotificationManager.IMPORTANCE_HIGH
-            )
-            notificationManager.createNotificationChannel(serviceChannel)
-        }
     }
 
     private fun startLocationSender() {
@@ -404,50 +400,46 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
             PendingIntent.FLAG_IMMUTABLE
         )
 
-        val isRunning = state.value.isLocationUpdatesStarted
-        val statusText = if (isRunning) {
-            getString(R.string.notification_status_running)
-        } else {
-            getString(R.string.notification_status_stopped)
+        val sharing = state.value
+        val lastSharedAt = lastSendTimestamp
+        val title = when {
+            !sharing.isSharingEnabled -> R.string.notification_sharing_paused
+            !sharing.isLocationUpdatesStarted || lastSharedAt == 0L -> R.string.notification_sharing_waiting
+            else -> R.string.notification_sharing_active
         }
-
-        val lastSharedText = if (lastSendTimestamp == 0L) {
-            getString(R.string.last_sent_never)
-        } else {
-            val minutesAgo = (System.currentTimeMillis() - lastSendTimestamp) / 60_000
-            if (minutesAgo < 1) {
-                getString(R.string.last_sent_just_now)
-            } else {
-                getString(R.string.last_sent_format, "$minutesAgo min")
+        val text = when {
+            !sharing.isSharingEnabled -> getString(R.string.notification_sharing_paused_body)
+            lastSharedAt == 0L -> null
+            else -> {
+                val flags = if (DateUtils.isToday(lastSharedAt)) {
+                    DateUtils.FORMAT_SHOW_TIME
+                } else {
+                    DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH
+                }
+                getString(R.string.notification_last_shared_at, DateUtils.formatDateTime(this, lastSharedAt, flags))
             }
         }
-
-        val toggleActionText = if (state.value.isSharingEnabled) {
-            getString(R.string.stop_sharing)
-        } else {
-            getString(R.string.resume_sharing)
-        }
-
-        val fullText = "$statusText\n$lastSharedText"
+        val toggleAction = if (sharing.isSharingEnabled) R.string.notification_pause_sharing else R.string.resume_sharing
 
         return NotificationCompat.Builder(this, channelID)
-            .setContentTitle(getString(R.string.location_sharing))
-            .setContentText(fullText)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(fullText))
-            .setSubText(getString(R.string.notification_subtext))
+            .setContentTitle(getString(title))
+            .setContentText(text)
             .setSmallIcon(R.drawable.ic_share_location)
+            .setColor(notificationAccentColor())
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setShowWhen(false)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .addAction(
                 R.drawable.ic_share_location,
-                toggleActionText,
+                getString(toggleAction),
                 togglePendingIntent
             )
             .addAction(
                 R.drawable.ic_share_location,
-                getString(R.string.kill_service),
+                getString(R.string.notification_stop_updates),
                 killPendingIntent
             )
             .build()
@@ -477,7 +469,7 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
     private fun createNotificationChannel(notificationManager: NotificationManager) {
         val serviceChannel = NotificationChannel(
             channelID,
-            "WhereIsEveryone Channel",
+            getString(R.string.location_sharing),
             NotificationManager.IMPORTANCE_LOW
         )
         notificationManager.createNotificationChannel(serviceChannel)

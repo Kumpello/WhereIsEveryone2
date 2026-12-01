@@ -1,6 +1,7 @@
 package com.kumpello.whereiseveryone.feature.main.ui.map
 
-import com.kumpello.whereiseveryone.feature.main.R
+import android.Manifest
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -12,11 +13,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,7 +21,7 @@ import com.kumpello.whereiseveryone.core.presentation.ScreenState
 import com.kumpello.whereiseveryone.core.ui.components.AppDialog
 import com.kumpello.whereiseveryone.core.ui.theme.WhereIsEveryoneTheme
 import com.kumpello.whereiseveryone.feature.main.navigation.MainRoute
-import com.kumpello.whereiseveryone.feature.main.ui.components.Notification
+import com.kumpello.whereiseveryone.feature.main.ui.components.LocationPermissionDialog
 import com.kumpello.whereiseveryone.feature.main.location.LocationService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -121,26 +117,13 @@ private fun MapScreenContent(
         }
 
         if (screenViewState.showPermissionNotification) {
-            val baseMessage = stringResource(R.string.permissions_message)
-            val warningMessage = stringResource(R.string.permissions_allow_all_the_time_warning)
-            val errorColor = androidx.compose.material3.MaterialTheme.colorScheme.error
-            val annotatedMessage = buildAnnotatedString {
-                append(baseMessage)
-                append("\n\n")
-                withStyle(
-                    style = SpanStyle(
-                        color = errorColor,
-                        fontWeight = FontWeight.Medium
-                    )
-                ) {
-                    append(warningMessage)
-                }
-            }
-            Notification(
-                notification = annotatedMessage,
-                onAllowClick = { onScreenEvent(MapScreenViewModel.Event.OnPermissionAllow) },
-                onDenyClick = { onScreenEvent(MapScreenViewModel.Event.OnPermissionDeny) },
-                onDismiss = { onScreenEvent(MapScreenViewModel.Event.OnPermissionDeny) }
+            LocationPermissionDialog(
+                showBackgroundHint = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                    screenViewState.permissions[Manifest.permission.ACCESS_BACKGROUND_LOCATION] == false,
+                showNotificationHint = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    screenViewState.permissions[Manifest.permission.POST_NOTIFICATIONS] == false,
+                onContinue = { onScreenEvent(MapScreenViewModel.Event.OnPermissionAllow) },
+                onDismiss = { onScreenEvent(MapScreenViewModel.Event.OnPermissionDeny) },
             )
         }
 
@@ -168,7 +151,14 @@ fun MapScreenPreview() {
         MapScreenContent(
             screenViewState = MapScreenViewModel.ViewState(
                 showPermissionNotification = true,
-                permissions = emptyMap(),
+                permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    mapOf(
+                        Manifest.permission.ACCESS_BACKGROUND_LOCATION to false,
+                        Manifest.permission.POST_NOTIFICATIONS to false,
+                    )
+                } else {
+                    emptyMap()
+                },
                 screenState = ScreenState.Map,
                 showFindMeDialog = false,
                 isForcedForegroundEnabled = false,

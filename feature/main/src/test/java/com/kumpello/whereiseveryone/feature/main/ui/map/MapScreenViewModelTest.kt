@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -55,13 +56,22 @@ class MapScreenViewModelTest {
     }
 
     @Test
-    fun `notification navigation remains pending until friends screen opens`() = runTest {
+    fun `a notification destination remains pending until it opens`() = runTest {
         setupViewModel()
-        viewModel.trigger(MapScreenViewModel.Event.OpenIncomingFriendRequests)
+        val requests = MapScreenViewModel.NotificationDestination.IncomingFriendRequests
+        val map = MapScreenViewModel.NotificationDestination.Map
+        viewModel.trigger(MapScreenViewModel.Event.OpenNotificationDestination(requests))
         viewModel.state.test {
-            assertTrue(awaitItem().openIncomingFriendRequests)
-            viewModel.trigger(MapScreenViewModel.Event.IncomingFriendRequestsOpened)
-            assertFalse(awaitItem().openIncomingFriendRequests)
+            assertEquals(requests, awaitItem().pendingNotificationDestination)
+
+            viewModel.trigger(MapScreenViewModel.Event.OpenNotificationDestination(map))
+            assertEquals(map, awaitItem().pendingNotificationDestination)
+
+            viewModel.trigger(MapScreenViewModel.Event.NotificationDestinationOpened(requests))
+            expectNoEvents()
+
+            viewModel.trigger(MapScreenViewModel.Event.NotificationDestinationOpened(map))
+            assertNull(awaitItem().pendingNotificationDestination)
         }
     }
 

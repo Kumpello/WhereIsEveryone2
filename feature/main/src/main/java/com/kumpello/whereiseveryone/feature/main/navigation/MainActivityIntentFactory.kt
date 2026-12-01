@@ -8,5 +8,6 @@ fun interface MainActivityIntentFactory {
 
     companion object {
         const val ACTION_OPEN_FRIEND_REQUESTS = "com.kumpello.whereiseveryone.OPEN_FRIEND_REQUESTS"
+        const val ACTION_OPEN_MAP = "com.kumpello.whereiseveryone.OPEN_MAP"
     }
 }

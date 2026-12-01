@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.kumpello.whereiseveryone.data.repository.FriendsStateRepository
 import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesKey
@@ -18,18 +17,6 @@ import com.kumpello.whereiseveryone.feature.main.navigation.MainActivityIntentFa
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
-
-internal fun friendRequestNotificationChange(
-    previous: Set<String>,
-    current: Set<String>,
-    isShowing: Boolean,
-): FriendRequestNotificationChange = when {
-    current.isEmpty() -> if (previous.isNotEmpty() || isShowing) FriendRequestNotificationChange.Cancel else FriendRequestNotificationChange.None
-    current == previous -> FriendRequestNotificationChange.None
-    (current - previous).isNotEmpty() -> FriendRequestNotificationChange.Alert
-    isShowing -> FriendRequestNotificationChange.Update
-    else -> FriendRequestNotificationChange.None
-}
 
 class FriendRequestNotifications(
     private val context: Context,
@@ -57,17 +44,17 @@ class FriendRequestNotifications(
     private fun update(requests: List<String>) {
         val current = requests.toSet()
         val isShowing = notificationManager.activeNotifications.any { it.id == NOTIFICATION_ID }
-        val change = friendRequestNotificationChange(previousRequests, current, isShowing)
+        val change = peopleNotificationChange(previousRequests, current, isShowing)
         when (change) {
-            FriendRequestNotificationChange.None -> {
+            PeopleNotificationChange.None -> {
                 previousRequests = current
                 return
             }
-            FriendRequestNotificationChange.Cancel -> {
+            PeopleNotificationChange.Cancel -> {
                 clear()
                 return
             }
-            FriendRequestNotificationChange.Alert, FriendRequestNotificationChange.Update -> Unit
+            PeopleNotificationChange.Alert, PeopleNotificationChange.Update -> Unit
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -82,7 +69,7 @@ class FriendRequestNotifications(
 
         val names = current.sorted()
         val title = context.resources.getQuantityString(R.plurals.friend_requests_notification_title, names.size, names.size)
-        val text = context.getString(R.string.friend_requests_notification_names, names.joinToString(", "))
+        val reviewLabel = context.resources.getQuantityString(R.plurals.friend_requests_notification_review, names.size)
         val intent = mainActivityIntentFactory.create(context)
             .setAction(MainActivityIntentFactory.ACTION_OPEN_FRIEND_REQUESTS)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -92,17 +79,19 @@ class FriendRequestNotifications(
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_friend_request)
+        val notification = context.peopleNotificationBuilder(CHANNEL_ID, R.drawable.ic_friend_request, title)
             .setContentTitle(title)
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setCategory(NotificationCompat.CATEGORY_SOCIAL)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setNumber(names.size)
             .setContentIntent(pendingIntent)
-            .setAutoCancel(true)
-            .setOnlyAlertOnce(change == FriendRequestNotificationChange.Update)
+            .addAction(R.drawable.ic_friend_request, reviewLabel, pendingIntent)
+            .setOnlyAlertOnce(change == PeopleNotificationChange.Update)
+            .apply {
+                if (names.size == 1) {
+                    setContentText(context.getString(R.string.friend_request_notification_from, names.single()))
+                } else {
+                    setPeopleSummary(context, names)
+                }
+            }
             .build()
         notificationManager.notify(NOTIFICATION_ID, notification)
         previousRequests = current
@@ -112,11 +101,4 @@ class FriendRequestNotifications(
         private const val CHANNEL_ID = "WhereIsEveryone_FriendRequests"
         private const val NOTIFICATION_ID = 423
     }
-}
-
-internal enum class FriendRequestNotificationChange {
-    None,
-    Alert,
-    Update,
-    Cancel,
 }
