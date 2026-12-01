@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Keep the adaptive layer at 108dp when System UI loads it on its own. -->
+    <item
+        android:width="108dp"
+        android:height="108dp"
+        android:gravity="fill">
+        <inset
+            android:drawable="@mipmap/ic_launcher_monochrome"
+            android:insetLeft="6%"
+            android:insetTop="8%"
+            android:insetRight="6%"
+            android:insetBottom="4%" />
+    </item>
+</layer-list>
