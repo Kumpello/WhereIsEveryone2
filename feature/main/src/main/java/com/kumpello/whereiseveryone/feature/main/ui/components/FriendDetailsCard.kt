@@ -3,9 +3,9 @@ package com.kumpello.whereiseveryone.feature.main.ui.components
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -16,17 +16,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.kumpello.whereiseveryone.core.ui.components.AppDialog
@@ -70,64 +65,45 @@ private fun FriendDetailsContent(
     onNavigate: ((Friend) -> Unit)?,
     onSharingToggle: (Friend) -> Unit,
 ) {
-    var expanded by rememberSaveable(friend.username) { mutableStateOf(false) }
     val location = friend.location
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = friend.username,
-                style = MaterialTheme.typography.headlineSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
-            IconButton(onClick = onDismiss, modifier = Modifier.size(AppSize.touchTarget)) {
-                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.close))
-            }
-        }
-        if (friend.status.isNotBlank()) {
-            Text(friend.status, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        val summary = listOfNotNull(
-            friend.formattedDistance,
-            if (location?.isCarMode == true) stringResource(R.string.car_mode) else null,
-        ).joinToString(" · ")
-        if (summary.isNotEmpty()) {
-            Text(summary, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        }
-        Text(
-            text = if (location == null) {
-                stringResource(R.string.friend_location_unavailable)
-            } else {
-                stringResource(R.string.friend_location_updated, location.lastUpdateTime, location.lastUpdateAge.displayName)
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        if (location != null) {
-            Button.Primary(text = stringResource(R.string.show_friend_on_map)) { onShowOnMap(friend) }
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
-            TextButton(
-                onClick = { onSharingToggle(friend) },
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(stringResource(if (friend.isPaused) R.string.resume_sharing else R.string.stop_sharing))
-            }
-            if (location != null && onNavigate != null) {
-                TextButton(onClick = { onNavigate(friend) }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.friend_details_navigate))
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)) {
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = friend.username,
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                IconButton(onClick = onDismiss, modifier = Modifier.size(AppSize.touchTarget)) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.close))
                 }
             }
+            if (friend.status.isNotBlank()) {
+                Text(friend.status, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            FriendLocationDetails(friend)
         }
 
-        if (location != null || friend.friendSince != null) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(if (expanded) R.string.friend_details_hide else R.string.friend_details_more))
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+            if (location != null) {
+                Button.Primary(text = stringResource(R.string.show_friend_on_map)) { onShowOnMap(friend) }
             }
-            if (expanded) FriendLocationDetails(friend)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
+                TextButton(
+                    onClick = { onSharingToggle(friend) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(if (friend.isPaused) R.string.resume_sharing else R.string.stop_sharing))
+                }
+                if (location != null && onNavigate != null) {
+                    TextButton(onClick = { onNavigate(friend) }, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.friend_details_navigate))
+                    }
+                }
+            }
         }
     }
 }
@@ -135,53 +111,71 @@ private fun FriendDetailsContent(
 @Composable
 private fun FriendLocationDetails(friend: Friend) {
     val locale = LocalConfiguration.current.locales[0]
-    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
-        friend.location?.let { loc ->
-            DetailItem(label = stringResource(R.string.latitude_label), value = loc.lat.toString())
-            DetailItem(label = stringResource(R.string.longitude_label), value = loc.lon.toString())
+    val location = friend.location
+    val lastUpdate = if (location == null) {
+        stringResource(R.string.friend_location_unavailable)
+    } else {
+        stringResource(R.string.friend_location_update_value, location.lastUpdateTime, location.lastUpdateAge.displayName)
+    }
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.xxs),
+        maxItemsInEachRow = 2,
+    ) {
+        val cell = Modifier.weight(1f)
+        friend.formattedDistance?.let {
+            DetailItem(cell, stringResource(R.string.distance_label), it)
+        }
+        DetailItem(cell, stringResource(R.string.last_update_label), lastUpdate)
+        location?.let { loc ->
+            DetailItem(cell, stringResource(R.string.latitude_label), loc.lat.toString())
+            DetailItem(cell, stringResource(R.string.longitude_label), loc.lon.toString())
             loc.bearing?.let {
-                DetailItem(label = stringResource(R.string.bearing_label), value = "$it°")
+                DetailItem(cell, stringResource(R.string.bearing_label), "$it°")
+            }
+            LocationUtils.formatSpeed(loc.speed)?.let {
+                DetailItem(cell, stringResource(R.string.speed_label), it)
             }
             loc.rawAlt?.let {
                 DetailItem(
-                    label = stringResource(R.string.altitude_label),
-                    value = "${loc.alt.displayName} (${it.toInt()}m)"
+                    cell,
+                    stringResource(R.string.altitude_label),
+                    "${loc.alt.displayName} (${it.toInt()}m)",
                 )
             }
             loc.rawAccuracy?.let {
                 DetailItem(
-                    label = stringResource(R.string.accuracy_label),
-                    value = "${loc.accuracy.displayName} (${String.format(locale, "%.2f", it)}m)"
+                    cell,
+                    stringResource(R.string.accuracy_label),
+                    "${loc.accuracy.displayName} (${String.format(locale, "%.2f", it)}m)",
                 )
             }
-            LocationUtils.formatSpeed(loc.speed)?.let {
-                DetailItem(label = stringResource(R.string.speed_label), value = it)
+            if (loc.isCarMode) {
+                DetailItem(cell, stringResource(R.string.car_mode), stringResource(R.string.friend_car_mode_on))
             }
         }
         friend.friendSince?.let {
-            DetailItem(label = stringResource(R.string.friend_since_label), value = it)
+            DetailItem(cell, stringResource(R.string.friend_since_label), it)
         }
     }
 }
 
 @Composable
-private fun DetailItem(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = AppSpacing.xxs),
-        horizontalArrangement = Arrangement.spacedBy(AppSpacing.md)
-    ) {
+private fun DetailItem(modifier: Modifier, label: String, value: String) {
+    Column(modifier = modifier.semantics(mergeDescendants = true) {}) {
         Text(
             label,
-            modifier = Modifier.weight(0.45f),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(value, modifier = Modifier.weight(0.55f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
+        Text(value, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
-@Preview(name = "Light", showBackground = true, widthDp = 360)
-@Preview(name = "Dark", showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Light", showBackground = true, widthDp = 312)
+@Preview(name = "Dark", showBackground = true, widthDp = 312, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Large text", showBackground = true, widthDp = 272, fontScale = 1.6f)
 @Composable
 fun FriendDetailsPreview() {
     WhereIsEveryoneTheme {
@@ -192,8 +186,8 @@ fun FriendDetailsPreview() {
                 state = FriendState.ACCEPTED,
                 formattedDistance = "1.3km",
                 location = Location(
-                    lat = 52.2297,
-                    lon = 21.0122,
+                    lat = 52.22971348526,
+                    lon = 21.01223859272,
                     bearing = 45.0f,
                     alt = AltDifference.SOMEWHAT_SAME,
                     rawAlt = 100.0,
@@ -201,7 +195,8 @@ fun FriendDetailsPreview() {
                     rawAccuracy = 5.0f,
                     speed = 10.0f,
                     lastUpdateTime = "12:34:56 03.06.2026",
-                    lastUpdateAge = LastUpdateAge.FRESH
+                    lastUpdateAge = LastUpdateAge.FRESH,
+                    isCarMode = true,
                 ),
                 friendSince = "01.01.2024"
             ),

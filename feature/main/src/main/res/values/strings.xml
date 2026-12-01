@@ -107,6 +107,7 @@
     <string name="expand_colapse_icon">Expand/Colapse icon</string>
     <string name="app_name_cd">App name</string>
     <string name="distance_format">Distance: %s</string>
+    <string name="distance_label">Distance</string>
     <string name="latitude_label">Latitude</string>
     <string name="longitude_label">Longitude</string>
     <string name="bearing_label">Bearing</string>
@@ -114,16 +115,15 @@
     <string name="accuracy_label">Accuracy</string>
     <string name="speed_label">Speed</string>
     <string name="speed_format">Speed: %s</string>
-    <string name="last_update_label">Last Update</string>
+    <string name="last_update_label">Last update</string>
     <string name="data_age_label">Data Age</string>
     <string name="friend_since_label">Friend since</string>
     <string name="navigate_action">Navigate!</string>
     <string name="show_friend_on_map">Show on map</string>
     <string name="friend_details_navigate">Navigate</string>
-    <string name="friend_details_more">More details</string>
-    <string name="friend_details_hide">Hide details</string>
     <string name="friend_location_unavailable">Location unavailable</string>
-    <string name="friend_location_updated">Updated %1$s · %2$s</string>
+    <string name="friend_location_update_value">%1$s · %2$s</string>
+    <string name="friend_car_mode_on">On</string>
     <string name="location_wiped_correctly_sharing_stoped">Location wiped correctly, sharing stoped!</string>
     <string name="error_wiping_location">Error wiping location!</string>
     <string name="settings_start_location_service">Start location service</string>
