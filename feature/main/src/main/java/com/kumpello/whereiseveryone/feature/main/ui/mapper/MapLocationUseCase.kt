@@ -19,6 +19,7 @@ class MapLocationUseCase {
             rawAccuracy = data.accuracy,
             speed = data.speed,
             isCarMode = data.isCarMode,
+            lastUpdateMillis = data.lastUpdate,
         )
     }
 }

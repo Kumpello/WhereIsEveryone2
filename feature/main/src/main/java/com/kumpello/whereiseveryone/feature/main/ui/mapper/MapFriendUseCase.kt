@@ -33,6 +33,7 @@ class MapFriendUseCase {
                     lastUpdateTime = LocationUtils.formatLastUpdate(loc.lastUpdate),
                     lastUpdateAge = LocationUtils.convertLastUpdate(loc.lastUpdate),
                     isCarMode = loc.isCarMode,
+                    lastUpdateMillis = loc.lastUpdate,
                 )
             },
             distance = dist,

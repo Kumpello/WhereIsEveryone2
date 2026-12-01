@@ -31,6 +31,7 @@ class MapFriendUseCaseTest {
         // or we could check specific values if we know the expected behavior of LocationUtils
         assertEquals(AltDifference.SOMEWHAT_SAME, result.location?.alt)
         assertEquals(10.0f, result.location?.speed)
+        assertEquals(lastUpdate, result.location?.lastUpdateMillis)
     }
 
     @Test

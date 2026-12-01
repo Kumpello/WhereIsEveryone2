@@ -15,4 +15,5 @@ data class Location(
     val lastUpdateTime: String,
     val lastUpdateAge: LastUpdateAge,
     val isCarMode: Boolean = false,
+    val lastUpdateMillis: Long = 0L,
 )

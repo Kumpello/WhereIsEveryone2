@@ -23,9 +23,8 @@ import androidx.compose.runtime.setValue
 // interpolation of every Double field ourselves. One simple technique, used uniformly, with
 // no custom converters or AnimationVector types anywhere in this file.
 //
-// Fields are still grouped into separate LaunchedEffects so a change in one (e.g. opacity
-// fading as an update ages) can never cancel/restart another (e.g. an in-flight position
-// tween) — each restarts only when its own target actually changes.
+// Position and bearing, speed, and opacity animate independently. Changes to the reported
+// accuracy or marker styling update the current frame without restarting those animations.
 
 private const val FRIEND_ANIMATION_DURATION_MS = 1000
 
@@ -40,23 +39,19 @@ fun AnimatedFriendEffect(
     var lat by remember { mutableDoubleStateOf(target.lat) }
     var lon by remember { mutableDoubleStateOf(target.lon) }
     var bearing by remember { mutableDoubleStateOf(target.bearing) }
-    var haloWidth by remember { mutableDoubleStateOf(target.haloWidth) }
     var speed by remember { mutableDoubleStateOf(target.speed) }
     var opacity by remember { mutableDoubleStateOf(target.opacity) }
-    val hasBearing by rememberUpdatedState(target.hasBearing)
+    val currentTarget by rememberUpdatedState(target)
 
-    fun currentValue() = AnimatedFriendData(
+    fun currentValue() = currentTarget.copy(
         lat = lat,
         lon = lon,
         bearing = bearing,
         opacity = opacity,
-        haloWidth = haloWidth,
         speed = speed,
-        hasBearing = hasBearing,
     )
 
-    // Show the un-animated starting value immediately so the marker appears right away.
-    LaunchedEffect(target.hasBearing) {
+    LaunchedEffect(target.accuracyMeters, target.isCarMode, target.hasBearing, target.labelPriority) {
         onUpdate(currentValue())
     }
 
@@ -82,13 +77,10 @@ fun AnimatedFriendEffect(
         onUpdate(currentValue())
     }
 
-    // Halo size + speed, restarting only when either changes.
-    LaunchedEffect(target.haloWidth, target.speed) {
-        val startHalo = haloWidth
+    LaunchedEffect(target.speed) {
         val startSpeed = speed
-        if (startHalo == target.haloWidth && startSpeed == target.speed) return@LaunchedEffect
+        if (startSpeed == target.speed) return@LaunchedEffect
         animateProgress { p ->
-            haloWidth = lerp(startHalo, target.haloWidth, p)
             speed = lerp(startSpeed, target.speed, p)
             onUpdate(currentValue())
         }

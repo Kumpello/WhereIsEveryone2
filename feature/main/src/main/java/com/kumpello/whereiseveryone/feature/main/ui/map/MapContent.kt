@@ -69,6 +69,7 @@ fun MapContent(
             pointsOfInterest = state.points,
             showPointsOfInterest = state.pointsOfInterest.showLayer,
             friendLocationToShow = state.friendLocationToShow,
+            selectedFriendUsername = state.selectedFriend?.username,
         )
 
         topControls(state.pointsOfInterest.ownPoints.size) {

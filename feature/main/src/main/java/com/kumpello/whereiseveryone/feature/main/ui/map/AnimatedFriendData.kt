@@ -5,7 +5,9 @@ data class AnimatedFriendData(
     val lon: Double,
     val bearing: Double,
     val opacity: Double,
-    val haloWidth: Double,
     val speed: Double,
     val hasBearing: Boolean = true,
+    val accuracyMeters: Double? = null,
+    val isCarMode: Boolean = false,
+    val labelPriority: Int = 0,
 )

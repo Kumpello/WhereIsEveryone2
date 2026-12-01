@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 
 private const val USER_MARKER_FEATURE_ID = "user-location"
+private const val USER_PUCK_SCALE = 0.7
 
 @OptIn(MapboxExperimental::class, MapboxDelicateApi::class)
 @Composable
@@ -47,7 +48,7 @@ internal fun UserLocationMarker(avatar: Bitmap, bearing: Bitmap) {
     // Symbol layers avoid the native 2D puck's zoom/pitch clipping on Vulkan.
     SymbolLayer(sourceState = sourceState, layerId = "user-location-bearing-layer") {
         iconImage = ImageValue(bearingImage)
-        iconSize = DoubleValue(1.0)
+        iconSize = DoubleValue(USER_PUCK_SCALE)
         iconRotate = DoubleValue(Expression.get("bearing"))
         iconRotationAlignment = IconRotationAlignmentValue.MAP
         iconPitchAlignment = IconPitchAlignmentValue.MAP
@@ -58,7 +59,7 @@ internal fun UserLocationMarker(avatar: Bitmap, bearing: Bitmap) {
     }
     SymbolLayer(sourceState = sourceState, layerId = "user-location-avatar-layer") {
         iconImage = ImageValue(avatarImage)
-        iconSize = DoubleValue(1.0)
+        iconSize = DoubleValue(USER_PUCK_SCALE)
         iconRotationAlignment = IconRotationAlignmentValue.VIEWPORT
         iconPitchAlignment = IconPitchAlignmentValue.MAP
         iconAllowOverlap = BooleanValue(true)

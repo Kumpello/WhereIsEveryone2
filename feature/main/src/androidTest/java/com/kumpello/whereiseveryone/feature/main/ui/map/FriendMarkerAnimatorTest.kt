@@ -16,7 +16,7 @@ class FriendMarkerAnimatorTest {
         lon = 21.0122287,
         bearing = 359.0,
         opacity = 1.0,
-        haloWidth = 1.0,
+        accuracyMeters = 30.0,
         speed = 0.0,
     )
 
