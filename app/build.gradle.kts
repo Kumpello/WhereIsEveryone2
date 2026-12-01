@@ -256,6 +256,10 @@ abstract class RunAndroidVariantTask : DefaultTask() {
 }
 
 androidComponents.onVariants { variant ->
+    if (useMapboxVulkan) {
+        variant.sources.manifests.addStaticManifestFile("src/vulkan/AndroidManifest.xml")
+    }
+
     val variantTaskSuffix = variant.name.replaceFirstChar { it.uppercaseChar() }
     tasks.register<RunAndroidVariantTask>("run$variantTaskSuffix") {
         group = "application"

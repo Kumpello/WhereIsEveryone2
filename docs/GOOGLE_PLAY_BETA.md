@@ -1,9 +1,10 @@
 # WhereIsEveryone: Google Play beta setup
 
-The workflow publishes `com.kumpello.whereiseveryone` using the production server,
-release signing, and Mapbox Vulkan. The Google Play destination is **internal testing**.
-Premium is not deployed. Vulkan currently requires ARM64 and this project sets Android 12+
-for Vulkan builds; test maps on your friends' actual devices because there is no OpenGL fallback.
+The workflow publishes two signed bundles for `com.kumpello.whereiseveryone` in the
+same **internal testing** release. OpenGL ES supports Android 9+ (API 28).
+Vulkan targets Android 12+ (API 31), ARM64, and Vulkan 1.1. Play serves the highest
+compatible version code, so devices that cannot install the Vulkan bundle receive OpenGL.
+Test Vulkan on representative hardware because Mapbox's preview has no runtime fallback.
 
 ## 1. Create the Play app
 
@@ -48,34 +49,35 @@ base64 -w 0 /path/to/existing-upload-key.jks | wl-copy
 Otherwise generate it in a private temporary file and paste it into GitHub's secret field.
 Base64 is not encryption. Remove any temporary copy afterwards. Do not commit it.
 
-## 3. Build the first bundle
+## 3. Build both renderer bundles
 
-After setting the public Mapbox token, run from the Android repository:
-
-```sh
-./gradlew :app:bundleProductionRelease -PmapboxVulkan=true -PversionCode=2 --max-workers=2
-```
-
-If Play already contains version code 2 or greater, choose a new unused higher code.
-The result is `app/build/outputs/bundle/productionRelease/app-production-release.aab`.
-Install and test an equivalent production Vulkan APK on a real compatible device before release:
+After setting the public Mapbox token, run from the Android repository. These commands
+use example version codes. Choose two unused, consecutive codes above every code
+already uploaded to Play and give Vulkan the higher code.
 
 ```sh
-./gradlew :app:runProductionRelease -PmapboxVulkan=true -PversionCode=2
+./gradlew :app:bundleProductionRelease -PmapboxVulkan=false -PversionCode=2000 --max-workers=2
+cp app/build/outputs/bundle/productionRelease/app-production-release.aab /tmp/whereiseveryone-opengl.aab
+./gradlew :app:bundleProductionRelease -PmapboxVulkan=true -PversionCode=2001 --max-workers=2
+cp app/build/outputs/bundle/productionRelease/app-production-release.aab /tmp/whereiseveryone-vulkan.aab
 ```
 
-Alternatively, after the workflow changes reach master and signing/Mapbox secrets are set,
+Alternatively, after the workflow changes reach master and signing and Mapbox secrets are set,
 open GitHub **Actions → Android CI/CD → Run workflow**, choose `master`, leave `publish`
-unchecked, and download the `production-vulkan-…` artifact. This uses the CI version sequence.
-AAB files are uploaded to Play; they cannot be installed directly like APK files.
+unchecked, and download the `production-renderers-…` artifact. It contains both AABs
+and their individual R8 mapping files.
+
+Before releasing, exercise the OpenGL build on Android 9–11 and the Vulkan build on
+an Android 12+ ARM64 device with Vulkan 1.1. Use the same test login on both builds.
+Use `:app:runProductionRelease` with the respective renderer flag for local APK testing.
 
 ## 4. First manual Play release and friends
 
 1. On Internal testing, create a release and configure **Play App Signing** when prompted.
    Let Google manage the app signing key unless you have a reason to supply your own.
    CI will continue signing bundles with your upload key.
-2. Upload the signed AAB manually; the publishing action requires this initial upload.
-3. Add release notes, resolve the Console's listed requirements, and roll out to internal testing.
+2. Upload both signed AABs to the same release. The publishing action requires an initial manual upload.
+3. Check device compatibility for both bundles in Play Console, add release notes, and roll out to internal testing.
    If Console says the app is still a draft, finish this initial rollout before enabling CI publishing.
 4. Under **Testers**, create/select an email list containing your friends' Google-account addresses.
 5. Save and copy the opt-in link. Share it with your friends; each must opt in with the listed
@@ -105,17 +107,17 @@ In GitHub **Settings → Secrets and variables → Actions → Variables**, set:
 | `PLAY_PUBLISH_ENABLED` | `true`, only after the first Play rollout and secret setup |
 | `PLAY_VERSION_CODE_BASE` | Optional; defaults to `1000` |
 
-The version code is base + GitHub workflow run number. Choose a base so the next generated
-code exceeds every previously uploaded code. Never decrease it or reset the sequence when
-renaming/replacing the workflow. Codes must remain at most 2,100,000,000.
-A rerun uses the same code; if a prior upload succeeded, launch a **new** workflow run instead.
-Rollbacks also require a new build with a higher code.
+For workflow run number `R`, OpenGL uses `base + 2 * R` and Vulkan uses the next code.
+Choose a base so the next pair exceeds every previously uploaded code. Preserve the sequence
+when renaming or replacing the workflow. The upper limit is 2,100,000,000.
+A rerun uses the same pair. Start a **new** workflow run to recover from an upload
+that already succeeded or to roll back to an older build.
 
-After a master push, tests and lint must pass before deployment. The release job builds only
-production Vulkan, retains the bundle and mapping as a GitHub artifact, serializes Play uploads,
-and releases to `internal` with status `completed`. Play processing may delay tester delivery.
-PRs do not publish. Manual runs publish only when `publish` is checked and the enable variable
-is true. Set the enable variable to `false` to stop future automatic publishing.
+After a master push, tests and lint must pass before deployment. The release job builds
+both production bundles, saves the matching R8 mappings, and uploads the two bundles
+together in a single completed internal release. Play reads the matching mapping from each AAB.
+Pull requests run the checks. Manual runs publish when `publish` is checked and the
+enable variable is true. Set the enable variable to `false` to stop automatic publishing.
 
 Inside the serialized release job, a final guard skips uploading if master has
 advanced or a newer master push/manual run exists, including a newer run for the

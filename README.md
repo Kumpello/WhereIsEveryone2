@@ -188,4 +188,4 @@ This project uses several open-source libraries. Below is a list of their respec
 ## Google Play beta releases
 
 See [Google Play beta setup](docs/GOOGLE_PLAY_BETA.md) for the first internal release,
-signing and service-account secrets, and automatic production Vulkan uploads from master.
+signing and service-account secrets, and automatic OpenGL and Vulkan bundle uploads from master.

@@ -9,6 +9,7 @@
 /app/production/
 /app/*/release/
 /captures
+/emulator-test-accounts.local.json
 .externalNativeBuild
 .cxx
 local.properties

@@ -117,14 +117,14 @@ jobs:
           path: '**/build/reports/lint-results-*.html'
 
   deploy:
-    name: Production Vulkan bundle / Play internal testing
+    name: Production renderer bundles / Play internal testing
     needs: [ test, lint ]
     if: >-
       github.ref == 'refs/heads/master' &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'push' && vars.PLAY_PUBLISH_ENABLED == 'true'))
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
       actions: read
@@ -180,24 +180,44 @@ jobs:
           fi
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
-          echo "PLAY_VERSION_CODE=$((10#$PLAY_VERSION_CODE_BASE + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          opengl_code=$((10#$PLAY_VERSION_CODE_BASE + 2 * GITHUB_RUN_NUMBER))
+          vulkan_code=$((opengl_code + 1))
+          if (( opengl_code < 1 || vulkan_code > 2100000000 )); then
+            echo "::error::Release version codes must be between 1 and 2100000000"
+            exit 1
+          fi
+          {
+            echo "PLAY_OPENGL_VERSION_CODE=$opengl_code"
+            echo "PLAY_VULKAN_VERSION_CODE=$vulkan_code"
+          } >> "$GITHUB_ENV"
 
-      - name: Build signed production Vulkan App Bundle
-        run: >-
-          ./gradlew :app:bundleProductionRelease -PmapboxVulkan=true
-          -PversionCode="$PLAY_VERSION_CODE" --stacktrace --max-workers=2
-          -Dorg.gradle.jvmargs="-Xmx3200m -XX:MaxMetaspaceSize=1024m"
-          -Dorg.gradle.parallel=false
+      - name: Build signed production OpenGL and Vulkan bundles
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/play-bundles"
+          mkdir -p "$output"
 
-      - name: Save bundle and deobfuscation mapping
+          build_bundle() {
+            local renderer="$1" vulkan="$2" version_code="$3"
+            ./gradlew :app:bundleProductionRelease "-PmapboxVulkan=$vulkan" \
+              "-PversionCode=$version_code" --stacktrace --max-workers=2 \
+              -Dorg.gradle.jvmargs="-Xmx3200m -XX:MaxMetaspaceSize=1024m" \
+              -Dorg.gradle.parallel=false
+            cp app/build/outputs/bundle/productionRelease/app-production-release.aab "$output/$renderer.aab"
+            cp app/build/outputs/mapping/productionRelease/mapping.txt "$output/$renderer-mapping.txt"
+          }
+
+          build_bundle opengl false "$PLAY_OPENGL_VERSION_CODE"
+          build_bundle vulkan true "$PLAY_VULKAN_VERSION_CODE"
+
+      - name: Save both bundles and deobfuscation mappings
         uses: actions/upload-artifact@v4
         with:
-          name: production-vulkan-${{ env.PLAY_VERSION_CODE }}
+          name: production-renderers-${{ env.PLAY_OPENGL_VERSION_CODE }}-${{ env.PLAY_VULKAN_VERSION_CODE }}
           if-no-files-found: error
           retention-days: 30
-          path: |
-            app/build/outputs/bundle/productionRelease/*.aab
-            app/build/outputs/mapping/productionRelease/mapping.txt
+          path: ${{ runner.temp }}/play-bundles
 
       - name: Check release supersession before publishing
         id: publish_order
@@ -233,17 +253,16 @@ jobs:
                 : 'Skipping Play upload: master has advanced to another commit.');
             }
 
-      - name: Upload production Vulkan to internal testing
+      - name: Upload both production bundles to one internal testing release
         if: steps.publish_order.outputs.allowed == 'true'
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.kumpello.whereiseveryone
-          releaseFiles: app/build/outputs/bundle/productionRelease/app-production-release.aab
-          mappingFile: app/build/outputs/mapping/productionRelease/mapping.txt
-          track: internal
+          releaseFiles: ${{ runner.temp }}/play-bundles/opengl.aab,${{ runner.temp }}/play-bundles/vulkan.aab
+          tracks: internal
           status: completed
-          releaseName: Vulkan beta ${{ env.PLAY_VERSION_CODE }}
+          releaseName: Renderer beta ${{ env.PLAY_OPENGL_VERSION_CODE }}/${{ env.PLAY_VULKAN_VERSION_CODE }}
 
       - name: Remove upload key
         if: always()
