@@ -19,6 +19,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +32,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.kumpello.whereiseveryone.authentication.AuthenticationActivity
@@ -50,6 +52,7 @@ import com.kumpello.whereiseveryone.feature.main.ui.friends.FriendsScreen
 import com.kumpello.whereiseveryone.feature.main.location.LocationService
 import com.kumpello.whereiseveryone.feature.main.ui.map.MapScreenViewModel
 import com.kumpello.whereiseveryone.feature.main.ui.map.MapScreen
+import com.kumpello.whereiseveryone.feature.main.ui.map.MapViewModel
 import com.kumpello.whereiseveryone.feature.main.ui.settings.SettingsViewModel
 import com.kumpello.whereiseveryone.feature.main.ui.settings.SettingsScreen
 import androidx.lifecycle.Lifecycle
@@ -213,7 +216,9 @@ class MainActivity : ComponentActivity() {
         intent ?: return
         Timber.tag(TAG).d("Handling intent")
         val destination = when (intent.action) {
-            MainActivityIntentFactory.ACTION_OPEN_MAP -> MapScreenViewModel.NotificationDestination.Map
+            MainActivityIntentFactory.ACTION_OPEN_MAP -> MapScreenViewModel.NotificationDestination.Map(
+                intent.getStringExtra(MainActivityIntentFactory.EXTRA_FRIEND_USERNAME)?.takeIf { it.isNotBlank() },
+            )
             MainActivityIntentFactory.ACTION_OPEN_FRIEND_REQUESTS -> MapScreenViewModel.NotificationDestination.IncomingFriendRequests
             else -> null
         }
@@ -287,13 +292,24 @@ class MainActivity : ComponentActivity() {
         val screenShape by rememberUpdatedState(rememberDisplayCornerShape())
         navController = controller
         val notificationDestination = mapScreenState.pendingNotificationDestination
-        LaunchedEffect(notificationDestination) {
-            if (notificationDestination == null) return@LaunchedEffect
-            controller.popBackStack(MainRoute.Map, inclusive = false)
-            if (notificationDestination == MapScreenViewModel.NotificationDestination.IncomingFriendRequests) {
-                controller.navigate(MainRoute.Friends(showIncomingRequests = true))
+        val currentEntry by controller.currentBackStackEntryAsState()
+        if (notificationDestination != null && currentEntry != null) {
+            val mapEntry = remember(currentEntry) { controller.getBackStackEntry(MainRoute.Map) }
+            val mapViewModel = koinViewModel<MapViewModel>(viewModelStoreOwner = mapEntry)
+            LaunchedEffect(notificationDestination) {
+                controller.popBackStack(MainRoute.Map, inclusive = false)
+                when (notificationDestination) {
+                    is MapScreenViewModel.NotificationDestination.Map -> {
+                        notificationDestination.friendUsername?.let { username ->
+                            mapViewModel.trigger(MapViewModel.Event.ShowNotificationFriendOnMap(username))
+                        }
+                    }
+                    MapScreenViewModel.NotificationDestination.IncomingFriendRequests -> {
+                        controller.navigate(MainRoute.Friends(showIncomingRequests = true))
+                    }
+                }
+                mapScreenViewModel.trigger(MapScreenViewModel.Event.NotificationDestinationOpened(notificationDestination))
             }
-            mapScreenViewModel.trigger(MapScreenViewModel.Event.NotificationDestinationOpened(notificationDestination))
         }
         LaunchedEffect(addFriendState.pendingLinkedFriend) {
             if (addFriendState.pendingLinkedFriend != null &&
@@ -329,12 +345,18 @@ class MainActivity : ComponentActivity() {
             }
             composable<MainRoute.Friends> { entry ->
                 val route = entry.toRoute<MainRoute.Friends>()
+                val mapEntry = remember(entry) { controller.getBackStackEntry(MainRoute.Map) }
+                val mapViewModel = koinViewModel<MapViewModel>(viewModelStoreOwner = mapEntry)
                 Box(modifier = Modifier.fillMaxSize().clip(screenShape)) {
                     FriendsScreen(
                         navController = controller,
                         initialCategory = if (route.showIncomingRequests) FriendState.PENDING_INCOMING else FriendState.ACCEPTED,
                         friendsViewModel = koinViewModel(viewModelStoreOwner = entry),
                         addFriendViewModel = addFriendViewModel,
+                        onShowOnMap = { friend ->
+                            mapViewModel.trigger(MapViewModel.Event.ShowFriendOnMap(friend))
+                            controller.popBackStack(MainRoute.Map, inclusive = false)
+                        },
                     )
                 }
             }

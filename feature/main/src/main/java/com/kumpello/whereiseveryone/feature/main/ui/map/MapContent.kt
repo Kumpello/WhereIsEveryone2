@@ -68,6 +68,7 @@ fun MapContent(
             isCarMode = state.isCarMode,
             pointsOfInterest = state.points,
             showPointsOfInterest = state.pointsOfInterest.showLayer,
+            friendLocationToShow = state.friendLocationToShow,
         )
 
         topControls(state.pointsOfInterest.ownPoints.size) {
@@ -103,6 +104,7 @@ fun MapContent(
             FriendDetailsCard(
                 friend = friend,
                 onDismiss = { onEvent(MapViewModel.Event.DismissFriendDetails) },
+                onShowOnMap = { onEvent(MapViewModel.Event.ShowFriendOnMap(it)) },
                 onNavigate = { onEvent(MapViewModel.Event.NavigateToFriend(it)) },
                 onSharingToggle = { onEvent(MapViewModel.Event.ToggleSharing(it.username)) }
             )

@@ -32,6 +32,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
@@ -252,6 +253,75 @@ class MapViewModelTest {
             // Friend is North (0 deg). Map is East (90 deg). 
             // Relative bearing = (0 - 90 + 360) % 360 = 270
             assertEquals(270.0f, updated.bearingToFriend!!, 0.001f)
+        }
+    }
+
+    @Test
+    fun `friend camera target survives until the map handles it`() = runTest {
+        setupViewModel()
+        val store = ViewModelStore().apply { put("map", viewModel) }
+        val location = EntityLocation(
+            lat = 52.22,
+            lon = 21.01,
+            bearing = null,
+            alt = AltDifference.SOMEWHAT_SAME,
+            rawAlt = null,
+            accuracy = AccuracyLevel.HIGH,
+            rawAccuracy = null,
+            speed = null,
+            lastUpdateTime = "12:30",
+            lastUpdateAge = LastUpdateAge.FRESH,
+        )
+        val friend = Friend("alice", "", FriendState.ACCEPTED, location)
+        try {
+            viewModel.trigger(MapViewModel.Event.OnFriendClick(friend))
+            viewModel.trigger(MapViewModel.Event.ShowFriendOnMap(friend))
+            viewModel.state.dropWhile { it.friendLocationToShow == null }.test {
+                val focused = awaitItem()
+                assertEquals(location, focused.friendLocationToShow)
+                assertNull(focused.selectedFriend)
+                assertNull(focused.navigatingFriend)
+
+                viewModel.trigger(MapViewModel.Event.FriendShownOnMap(location))
+                assertNull(awaitItem().friendLocationToShow)
+            }
+        } finally {
+            store.clear()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `notification focuses its friend after the map loads friends`() = runTest {
+        val friendLocation = LocationData(52.22, 21.01, null, null, null, null, 1_800_000_000_000L)
+        val location = MapLocationUseCase().execute(friendLocation)
+        val alice = FriendLocalData("alice", "", FriendState.ACCEPTED, friendLocation, null)
+        val bob = FriendLocalData("bob", "", FriendState.PENDING_INCOMING, friendLocation, null)
+        every { mapLocationUseCase.execute(friendLocation) } returns location
+        every { mapFriendUseCase.execute(any(), null) } answers {
+            val friend = firstArg<FriendLocalData>()
+            Friend(friend.username, friend.status, friend.state, location)
+        }
+        setupViewModel()
+        val store = ViewModelStore().apply { put("map", viewModel) }
+        try {
+            viewModel.state.test {
+                assertNull(awaitItem().friendLocationToShow)
+                viewModel.trigger(MapViewModel.Event.ShowNotificationFriendOnMap(alice.username))
+                runCurrent()
+                expectNoEvents()
+
+                viewModel.trigger(MapViewModel.Event.OnFriendsLoaded(listOf(bob, alice)))
+                assertEquals(location, awaitItem().friendLocationToShow)
+                viewModel.trigger(MapViewModel.Event.FriendShownOnMap(location))
+                assertNull(awaitItem().friendLocationToShow)
+
+                viewModel.trigger(MapViewModel.Event.ShowNotificationFriendOnMap(bob.username))
+                runCurrent()
+                expectNoEvents()
+            }
+        } finally {
+            store.clear()
         }
     }
 

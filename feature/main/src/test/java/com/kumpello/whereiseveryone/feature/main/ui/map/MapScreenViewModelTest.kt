@@ -59,7 +59,7 @@ class MapScreenViewModelTest {
     fun `a notification destination remains pending until it opens`() = runTest {
         setupViewModel()
         val requests = MapScreenViewModel.NotificationDestination.IncomingFriendRequests
-        val map = MapScreenViewModel.NotificationDestination.Map
+        val map = MapScreenViewModel.NotificationDestination.Map(friendUsername = "alice")
         viewModel.trigger(MapScreenViewModel.Event.OpenNotificationDestination(requests))
         viewModel.state.test {
             assertEquals(requests, awaitItem().pendingNotificationDestination)
@@ -68,6 +68,11 @@ class MapScreenViewModelTest {
             assertEquals(map, awaitItem().pendingNotificationDestination)
 
             viewModel.trigger(MapScreenViewModel.Event.NotificationDestinationOpened(requests))
+            viewModel.trigger(
+                MapScreenViewModel.Event.NotificationDestinationOpened(
+                    MapScreenViewModel.NotificationDestination.Map(friendUsername = "bob"),
+                ),
+            )
             expectNoEvents()
 
             viewModel.trigger(MapScreenViewModel.Event.NotificationDestinationOpened(map))

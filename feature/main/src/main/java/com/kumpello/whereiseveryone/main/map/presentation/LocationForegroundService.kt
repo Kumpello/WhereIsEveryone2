@@ -119,6 +119,7 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
     private val sharingMutex = Mutex()
     private var isServiceStarted = false
     private var previousNearbyFriends = emptySet<String>()
+    private var proximityNotificationFriend: String? = null
 
     private var latestLocation: Location? = null
 
@@ -291,10 +292,12 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
         val manager = getSystemService(NotificationManager::class.java)
         val isShowing = manager.activeNotifications.any { it.id == proximityNotificationID }
         val change = peopleNotificationChange(previousNearbyFriends, current, isShowing)
+        val arrivals = current - previousNearbyFriends
         previousNearbyFriends = current
         when (change) {
             PeopleNotificationChange.None -> return
             PeopleNotificationChange.Cancel -> {
+                proximityNotificationFriend = null
                 manager.cancel(proximityNotificationID)
                 return
             }
@@ -314,17 +317,22 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
             )
         )
 
-        val names = current.sorted()
+        val targetFriend = arrivals.minOrNull()
+            ?: proximityNotificationFriend?.takeIf { it in current }
+            ?: current.min()
+        proximityNotificationFriend = targetFriend
+        val names = listOf(targetFriend) + (current - targetFriend).sorted()
         val publicTitle = resources.getQuantityString(R.plurals.proximity_notification_title, names.size, names.size)
         val title = if (names.size == 1) getString(R.string.proximity_friend_nearby, names.single()) else publicTitle
         val notificationIntent = mainActivityIntentFactory.create(this)
             .setAction(MainActivityIntentFactory.ACTION_OPEN_MAP)
+            .putExtra(MainActivityIntentFactory.EXTRA_FRIEND_USERNAME, targetFriend)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pendingIntent = PendingIntent.getActivity(
             this,
             proximityNotificationID,
             notificationIntent,
-            PendingIntent.FLAG_IMMUTABLE,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val notification = peopleNotificationBuilder(proximityChannelID, R.drawable.ic_friends_nearby, publicTitle)
             .setContentTitle(title)

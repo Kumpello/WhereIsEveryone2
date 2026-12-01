@@ -98,6 +98,7 @@ fun FriendsScreen(
     navController: NavController,
     friendsViewModel: FriendsViewModel,
     addFriendViewModel: AddFriendViewModel,
+    onShowOnMap: (Friend) -> Unit,
     initialCategory: FriendState = FriendState.ACCEPTED,
 ) {
     val friendsState by friendsViewModel.state.collectAsStateWithLifecycle()
@@ -202,6 +203,7 @@ fun FriendsScreen(
         initialCategory = initialCategory,
         onAddFriendEvent = addFriendViewModel::trigger,
         onFriendsEvent = friendsViewModel::trigger,
+        onShowOnMap = onShowOnMap,
         onShareWithNfc = {
             val adapter = NfcAdapter.getDefaultAdapter(context)
             when {
@@ -222,6 +224,7 @@ private fun FriendsScreen(
     initialCategory: FriendState = FriendState.ACCEPTED,
     onAddFriendEvent: (AddFriendViewModel.Event) -> Unit = {},
     onShareWithNfc: () -> Unit = {},
+    onShowOnMap: (Friend) -> Unit = {},
     onBack: () -> Unit = {},
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
@@ -257,8 +260,9 @@ private fun FriendsScreen(
             FriendDetailsCard(
                 friend = friend,
                 onDismiss = { onFriendsEvent(FriendsViewModel.Event.ClearSelectedFriend) },
-                onNavigate = { _ ->
+                onShowOnMap = {
                     onFriendsEvent(FriendsViewModel.Event.ClearSelectedFriend)
+                    onShowOnMap(it)
                 },
                 onSharingToggle = {
                     onFriendsEvent(FriendsViewModel.Event.ToggleSharing(it.username))

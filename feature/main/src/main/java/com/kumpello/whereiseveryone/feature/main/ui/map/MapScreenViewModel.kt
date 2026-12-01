@@ -129,9 +129,9 @@ class MapScreenViewModel(
         data object NoOp : Event()
     }
 
-    enum class NotificationDestination {
-        Map,
-        IncomingFriendRequests,
+    sealed interface NotificationDestination {
+        data class Map(val friendUsername: String? = null) : NotificationDestination
+        data object IncomingFriendRequests : NotificationDestination
     }
 
     data class State(

@@ -30,13 +30,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
 import com.kumpello.whereiseveryone.core.ui.theme.AppSize
 import com.kumpello.whereiseveryone.core.ui.theme.AppSpacing
 import com.kumpello.whereiseveryone.core.ui.theme.USER_PUCK_COLOR
 import com.kumpello.whereiseveryone.feature.main.ui.components.rememberMaxDisplayRefreshRate
 import com.kumpello.whereiseveryone.feature.main.ui.model.Friend
+import com.kumpello.whereiseveryone.feature.main.ui.model.Location
 import com.kumpello.whereiseveryone.data.model.PointOfInterest
 import com.mapbox.geojson.FeatureCollection
+import com.mapbox.geojson.Point
 import com.mapbox.maps.ImageHolder
 import com.mapbox.maps.EdgeInsets
 import com.mapbox.maps.MapboxDelicateApi
@@ -76,6 +80,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -98,6 +103,7 @@ fun Map(
     isCarMode: Boolean = false,
     pointsOfInterest: List<PointOfInterest> = emptyList(),
     showPointsOfInterest: Boolean = true,
+    friendLocationToShow: Location? = null,
 ) {
     if (LocalInspectionMode.current) {
         Box(
@@ -117,9 +123,11 @@ fun Map(
     val fpsLimit = state.fpsLimit.forDisplay(rememberMaxDisplayRefreshRate())
     val roadAheadPadding = LocalWindowInfo.current.containerSize.height * 0.35
     val mapViewportState = rememberMapViewportState {
-        transitionToFollowPuckState(
-            followPuckViewportStateOptions = followPuckOptions(state.zoom, isCarMode, roadAheadPadding)
-        )
+        if (friendLocationToShow == null) {
+            transitionToFollowPuckState(
+                followPuckViewportStateOptions = followPuckOptions(state.zoom, isCarMode, roadAheadPadding)
+            )
+        }
     }
     val mapState = rememberMapState {
         gesturesState.gesturesSettings = GesturesSettings {
@@ -133,10 +141,25 @@ fun Map(
     val currentCarMode by rememberUpdatedState(isCarMode)
     val currentRoadAheadPadding by rememberUpdatedState(roadAheadPadding)
     LaunchedEffect(isCarMode, roadAheadPadding) {
+        if (friendLocationToShow != null) return@LaunchedEffect
         mapViewportState.transitionToFollowPuckState(
             followPuckViewportStateOptions = followPuckOptions(state.zoom, isCarMode, roadAheadPadding),
             defaultTransitionOptions = DefaultViewportTransitionOptions.Builder().maxDurationMs(500L).build(),
         )
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, mapViewportState, friendLocationToShow) {
+        val location = friendLocationToShow ?: return@LaunchedEffect
+        snapshotFlow { mapViewportState.mapViewportStatus != null }.first { it }
+        lifecycle.withResumed {
+            mapViewportState.idle()
+            mapViewportState.setCameraOptions {
+                center(Point.fromLngLat(location.lon, location.lat))
+                zoom(state.zoom)
+                padding(EdgeInsets(0.0, 0.0, 0.0, 0.0))
+            }
+            currentEvent(MapViewModel.Event.FriendShownOnMap(location))
+        }
     }
     val standardStyle = rememberStandardStyleState {
         configurationsState.apply {

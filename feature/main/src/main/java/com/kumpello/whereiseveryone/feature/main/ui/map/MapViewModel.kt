@@ -13,6 +13,7 @@ import com.kumpello.whereiseveryone.feature.main.ui.mapper.MapFriendUseCase
 import com.kumpello.whereiseveryone.feature.main.ui.mapper.MapLocationUseCase
 import com.kumpello.whereiseveryone.feature.main.ui.model.Friend
 import com.kumpello.whereiseveryone.data.model.FriendLocalData
+import com.kumpello.whereiseveryone.data.model.FriendState
 import com.kumpello.whereiseveryone.feature.main.ui.model.Location
 import com.kumpello.whereiseveryone.feature.main.ui.model.MapFpsLimit
 import com.kumpello.whereiseveryone.data.model.LocationData
@@ -131,11 +132,13 @@ class MapViewModel(
                 val target = state.navigatingFriend?.username
                 val wasDriver = state.friends.find { it.username == target }?.location?.isCarMode == true
                 val isDriver = event.friends.find { it.username == target }?.location?.isCarMode == true
-                val updated = state.copy(
+                val loaded = state.copy(
                     friends = event.friends,
+                    friendsLoaded = true,
                     navigatingFriend = state.navigatingFriend?.takeIf { event.friends.any { friend -> friend.username == it.username && friend.location != null } },
                     selectedFriend = state.selectedFriend?.takeIf { event.friends.any { friend -> friend.username == it.username } },
                 )
+                val updated = state.pendingNotificationFriend?.let { loaded.showNotificationFriend(it) } ?: loaded
                 if (wasDriver != isDriver || updated.navigatingFriend != state.navigatingFriend) {
                     updated.copy(friendRoad = null, travelEstimate = null, interceptionPrediction = null).restartRoadWork()
                 }
@@ -259,6 +262,18 @@ class MapViewModel(
             is Event.OnFriendClick -> state.copy(selectedFriend = event.friend).toResult()
             is Event.OnFriendLongClick -> state.copy(selectedFriend = event.friend).toResult()
             Event.DismissFriendDetails -> state.copy(selectedFriend = null).toResult()
+            is Event.ShowFriendOnMap -> {
+                val location = event.friend.location ?: return state.toResult()
+                state.copy(
+                    selectedFriend = null,
+                    friendLocationToShow = location,
+                    pendingNotificationFriend = null,
+                ).toResult()
+            }
+            is Event.ShowNotificationFriendOnMap -> state.showNotificationFriend(event.username).toResult()
+            is Event.FriendShownOnMap -> state.copy(
+                friendLocationToShow = state.friendLocationToShow.takeUnless { it == event.location },
+            ).toResult()
             is Event.NavigateToFriend -> state.copy(
                 navigatingFriend = event.friend,
                 pointsOfInterest = state.pointsOfInterest.copy(navigatingId = null),
@@ -413,6 +428,7 @@ class MapViewModel(
 
         return ViewState(
             mapSettings = mapSettings,
+            friendLocationToShow = friendLocationToShow,
             user = mappedUser,
             friends = mappedFriends,
             selectedFriend = currentSelected,
@@ -429,6 +445,19 @@ class MapViewModel(
             navigatingPoint = navigatingPoint,
             bearingToPoint = pointBearing,
             distanceToPoint = pointDistance,
+        )
+    }
+
+    private fun State.showNotificationFriend(username: String): State {
+        if (!friendsLoaded) {
+            return copy(pendingNotificationFriend = username, friendLocationToShow = null)
+        }
+        val friend = friends.firstOrNull { it.username == username && it.state == FriendState.ACCEPTED }
+        val location = friend?.location?.let(mapLocationUseCase::execute)
+        return copy(
+            pendingNotificationFriend = null,
+            friendLocationToShow = location,
+            selectedFriend = selectedFriend.takeIf { location == null },
         )
     }
 
@@ -605,6 +634,9 @@ class MapViewModel(
         data class OnFriendClick(val friend: Friend) : Event()
         data class OnFriendLongClick(val friend: Friend) : Event()
         data object DismissFriendDetails : Event()
+        data class ShowFriendOnMap(val friend: Friend) : Event()
+        data class ShowNotificationFriendOnMap(val username: String) : Event()
+        data class FriendShownOnMap(val location: Location) : Event()
         data class NavigateToFriend(val friend: Friend) : Event()
         data object CancelNavigation : Event()
         data class OnCameraUpdate(val bearing: Double) : Event()
@@ -646,6 +678,9 @@ class MapViewModel(
         // Re-evaluate stale readings only when a freshness boundary changes, without a UI frame timer.
         val freshnessCheckTime: Long = 0L,
         val pointsOfInterest: PointsOfInterestState = PointsOfInterestState(),
+        val friendLocationToShow: Location? = null,
+        val friendsLoaded: Boolean = false,
+        val pendingNotificationFriend: String? = null,
     )
 
     @Immutable
@@ -667,6 +702,7 @@ class MapViewModel(
         val navigatingPoint: PointOfInterest? = null,
         val bearingToPoint: Float? = null,
         val distanceToPoint: String? = null,
+        val friendLocationToShow: Location? = null,
     )
 
     companion object {
