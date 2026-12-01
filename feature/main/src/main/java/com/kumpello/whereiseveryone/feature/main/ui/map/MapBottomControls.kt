@@ -2,40 +2,14 @@ package com.kumpello.whereiseveryone.feature.main.ui.map
 
 import com.kumpello.whereiseveryone.feature.main.R
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.LocationSearching
-import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomInMap
-import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material.icons.filled.ZoomOutMap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.kumpello.whereiseveryone.core.ui.theme.WhereIsEveryoneTheme
-import org.koin.compose.viewmodel.koinViewModel
-
-@Composable
-fun MapBottomControls(
-    modifier: Modifier = Modifier
-) {
-    if (LocalInspectionMode.current) {
-        MapBottomControls(
-            modifier = modifier,
-            onEvent = {}
-        )
-        return
-    }
-
-    val viewModel: MapViewModel = koinViewModel()
-    MapBottomControls(
-        modifier = modifier,
-        onEvent = viewModel::trigger
-    )
-}
 
 @Composable
 fun MapBottomControls(

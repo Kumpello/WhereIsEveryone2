@@ -16,26 +16,24 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.LifecycleStartEffect
 import com.kumpello.whereiseveryone.core.ui.theme.AppSize
 import com.kumpello.whereiseveryone.core.ui.theme.AppSpacing
 import com.kumpello.whereiseveryone.feature.main.ui.components.FriendDetailsCard
-import org.koin.compose.viewmodel.koinViewModel
-import org.koin.compose.koinInject
-import com.kumpello.whereiseveryone.feature.main.location.LocationService
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 @Composable
 fun MapContent(
     modifier: Modifier = Modifier,
+    state: MapViewModel.ViewState,
+    actions: Flow<MapViewModel.Action>,
+    onEvent: (MapViewModel.Event) -> Unit,
     topControls: @Composable BoxScope.(pointCount: Int, onOpenPoints: () -> Unit) -> Unit = { _, _ -> },
 ) {
     if (LocalInspectionMode.current) {
@@ -51,19 +49,6 @@ fun MapContent(
         return
     }
 
-    val viewModel: MapViewModel = koinViewModel()
-    val locationService: LocationService = koinInject()
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    LifecycleStartEffect(viewModel) {
-        viewModel.trigger(MapViewModel.Event.OnMapVisibilityChanged(true))
-        onStopOrDispose {
-            locationService.setMapDisplayLocation(null)
-            viewModel.trigger(MapViewModel.Event.OnMapVisibilityChanged(false))
-        }
-    }
-    LaunchedEffect(state.isCarMode, state.mapDisplayLocation) {
-        locationService.setMapDisplayLocation(state.mapDisplayLocation.takeIf { state.isCarMode })
-    }
     val windowSize = LocalWindowInfo.current.containerSize
     val landscape = windowSize.width > windowSize.height
     val navigationMaxWidth = if (landscape) {
@@ -76,9 +61,9 @@ fun MapContent(
         Map(
             modifier = Modifier.fillMaxSize(),
             state = state.mapSettings,
-            actions = viewModel.action,
+            actions = actions,
             friendsPositions = state.friends,
-            event = viewModel::trigger,
+            event = onEvent,
             trackCameraBearing = state.navigatingFriend != null || state.navigatingPoint != null,
             isCarMode = state.isCarMode,
             pointsOfInterest = state.points,
@@ -86,15 +71,15 @@ fun MapContent(
         )
 
         topControls(state.pointsOfInterest.ownPoints.size) {
-            viewModel.trigger(MapViewModel.Event.ShowPointManager)
+            onEvent(MapViewModel.Event.ShowPointManager)
         }
-        if (state.pointsOfInterest.showManager) PointManagerDialog(state.pointsOfInterest, viewModel::trigger)
-        if (state.pointsOfInterest.draft != null) PointEditorDialog(state.pointsOfInterest, viewModel::trigger)
+        if (state.pointsOfInterest.showManager) PointManagerDialog(state.pointsOfInterest, onEvent)
+        if (state.pointsOfInterest.draft != null) PointEditorDialog(state.pointsOfInterest, onEvent)
         state.selectedPoint?.let { point ->
             if (state.pointsOfInterest.deleteConfirmationId == point.id) {
-                DeletePointDialog(point, state.pointsOfInterest, viewModel::trigger)
+                DeletePointDialog(point, state.pointsOfInterest, onEvent)
             } else {
-                PointDetailsDialog(point, viewModel::trigger)
+                PointDetailsDialog(point, onEvent)
             }
         }
 
@@ -109,29 +94,17 @@ fun MapContent(
 
         if (state.showCarSuggestion) {
             CarSuggestionDialog(
-                onConfirm = { viewModel.trigger(MapViewModel.Event.AcceptCarSuggestion) },
-                onDismiss = { viewModel.trigger(MapViewModel.Event.DismissCarSuggestion) },
+                onConfirm = { onEvent(MapViewModel.Event.AcceptCarSuggestion) },
+                onDismiss = { onEvent(MapViewModel.Event.DismissCarSuggestion) },
             )
         }
 
-        if (state.selectedFriend != null) {
+        state.selectedFriend?.let { friend ->
             FriendDetailsCard(
-                friend = state.selectedFriend!!,
-                onDismiss = { viewModel.trigger(MapViewModel.Event.DismissFriendDetails) },
-                onNavigate = { friend ->
-                    viewModel.trigger(
-                        MapViewModel.Event.NavigateToFriend(
-                            friend
-                        )
-                    )
-                },
-                onSharingToggle = { friend ->
-                    viewModel.trigger(
-                        MapViewModel.Event.ToggleSharing(
-                            friend.username
-                        )
-                    )
-                }
+                friend = friend,
+                onDismiss = { onEvent(MapViewModel.Event.DismissFriendDetails) },
+                onNavigate = { onEvent(MapViewModel.Event.NavigateToFriend(it)) },
+                onSharingToggle = { onEvent(MapViewModel.Event.ToggleSharing(it.username)) }
             )
         }
 
@@ -152,11 +125,20 @@ fun MapContent(
                 friendName = navigationName,
                 distance = state.navigatingFriend?.formattedDistance ?: state.distanceToPoint,
                 carTrackingInfo = state.carTrackingInfo,
-                onCancel = { viewModel.trigger(MapViewModel.Event.CancelNavigation) }
+                onCancel = { onEvent(MapViewModel.Event.CancelNavigation) }
             )
         }
     }
 }
+
+internal val previewMapState = MapViewModel.ViewState(
+    selectedFriend = null,
+    navigatingFriend = null,
+    bearingToFriend = null,
+    mapSettings = MapSettings(),
+    user = null,
+    friends = emptyList(),
+)
 
 @Preview(name = "Light", showBackground = true, widthDp = 360, heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_NO)
 @Preview(name = "Dark", showBackground = true, widthDp = 360, heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_YES)
@@ -164,7 +146,12 @@ fun MapContent(
 private fun MapContentPreview() {
     WhereIsEveryoneTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            MapContent(modifier = Modifier.fillMaxSize())
+            MapContent(
+                modifier = Modifier.fillMaxSize(),
+                state = previewMapState,
+                actions = emptyFlow(),
+                onEvent = {},
+            )
         }
     }
 }

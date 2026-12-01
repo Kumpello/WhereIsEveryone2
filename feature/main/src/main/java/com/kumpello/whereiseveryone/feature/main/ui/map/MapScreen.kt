@@ -18,6 +18,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.kumpello.whereiseveryone.core.presentation.ScreenState
@@ -25,18 +26,35 @@ import com.kumpello.whereiseveryone.core.ui.components.AppDialog
 import com.kumpello.whereiseveryone.core.ui.theme.WhereIsEveryoneTheme
 import com.kumpello.whereiseveryone.feature.main.navigation.MainRoute
 import com.kumpello.whereiseveryone.feature.main.ui.components.Notification
-import org.koin.compose.viewmodel.koinViewModel
+import com.kumpello.whereiseveryone.feature.main.location.LocationService
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import org.koin.compose.koinInject
 
 @Composable
 fun MapScreen(
     navController: NavController,
-    screenViewModel: MapScreenViewModel = koinViewModel(),
+    screenViewModel: MapScreenViewModel,
+    mapViewModel: MapViewModel,
     onNavigationIconPositioned: (MainRoute, Offset) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val screenState by screenViewModel.state.collectAsStateWithLifecycle()
+    val mapState by mapViewModel.state.collectAsStateWithLifecycle()
+    val locationService: LocationService = koinInject()
 
-    LaunchedEffect(Unit) {
+    LifecycleStartEffect(mapViewModel, locationService) {
+        mapViewModel.trigger(MapViewModel.Event.OnMapVisibilityChanged(true))
+        onStopOrDispose {
+            locationService.setMapDisplayLocation(null)
+            mapViewModel.trigger(MapViewModel.Event.OnMapVisibilityChanged(false))
+        }
+    }
+    LaunchedEffect(locationService, mapState.isCarMode, mapState.mapDisplayLocation) {
+        locationService.setMapDisplayLocation(mapState.mapDisplayLocation.takeIf { mapState.isCarMode })
+    }
+
+    LaunchedEffect(screenViewModel) {
         screenViewModel.action.collect { action ->
             when (action) {
                 MapScreenViewModel.Action.NavigateFriends -> navController.navigate(MainRoute.Friends())
@@ -59,19 +77,30 @@ fun MapScreen(
 
     MapScreenContent(
         screenViewState = screenState,
+        mapState = mapState,
+        mapActions = mapViewModel.action,
         onNavigationIconPositioned = onNavigationIconPositioned,
-        onScreenEvent = screenViewModel::trigger
+        onScreenEvent = screenViewModel::trigger,
+        onMapEvent = mapViewModel::trigger
     )
 }
 
 @Composable
 private fun MapScreenContent(
     screenViewState: MapScreenViewModel.ViewState,
-    onNavigationIconPositioned: (MainRoute, Offset) -> Unit = { _, _ -> },
-    onScreenEvent: (MapScreenViewModel.Event) -> Unit
+    mapState: MapViewModel.ViewState,
+    mapActions: Flow<MapViewModel.Action>,
+    onScreenEvent: (MapScreenViewModel.Event) -> Unit,
+    onMapEvent: (MapViewModel.Event) -> Unit,
+    onNavigationIconPositioned: (MainRoute, Offset) -> Unit = { _, _ -> }
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
-        MapContent(modifier = Modifier.fillMaxSize()) { pointCount, onOpenPoints ->
+        MapContent(
+            modifier = Modifier.fillMaxSize(),
+            state = mapState,
+            actions = mapActions,
+            onEvent = onMapEvent
+        ) { pointCount, onOpenPoints ->
             MapTopControls(
                 modifier = Modifier.align(Alignment.TopEnd),
                 pointCount = pointCount,
@@ -125,7 +154,10 @@ private fun MapScreenContent(
             )
         }
 
-        MapBottomControls(modifier = Modifier.align(Alignment.BottomEnd))
+        MapBottomControls(
+            modifier = Modifier.align(Alignment.BottomEnd),
+            onEvent = onMapEvent
+        )
     }
 }
 
@@ -142,7 +174,10 @@ fun MapScreenPreview() {
                 isForcedForegroundEnabled = false,
                 forcedForegroundEndTime = null
             ),
-            onScreenEvent = {}
+            mapState = previewMapState,
+            mapActions = emptyFlow(),
+            onScreenEvent = {},
+            onMapEvent = {},
         )
     }
 }
@@ -160,7 +195,10 @@ fun MapScreenMessagePreview() {
                 isForcedForegroundEnabled = false,
                 forcedForegroundEndTime = null
             ),
-            onScreenEvent = {}
+            mapState = previewMapState,
+            mapActions = emptyFlow(),
+            onScreenEvent = {},
+            onMapEvent = {},
         )
     }
 }

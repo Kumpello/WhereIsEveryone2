@@ -13,24 +13,22 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.kumpello.whereiseveryone.feature.authentication.navigation.AuthenticationRoute
 import com.kumpello.whereiseveryone.core.ui.theme.WhereIsEveryoneTheme
+import kotlinx.coroutines.flow.onSubscription
 
 @Composable
 fun SplashScreen(
     navController: NavController,
     initialUri: Uri?,
     onAuthenticated: (Uri?) -> Unit,
-    viewModel: SplashViewModel = viewModel()
+    viewModel: SplashViewModel
 ) {
-    LaunchedEffect(Unit) {
-        viewModel.trigger(SplashViewModel.Event.CheckUserStatus(initialUri))
-    }
-
-    LaunchedEffect(Unit) {
-        viewModel.action.collect { action ->
+    LaunchedEffect(viewModel, initialUri) {
+        viewModel.action.onSubscription {
+            viewModel.trigger(SplashViewModel.Event.CheckUserStatus(initialUri))
+        }.collect { action ->
             when (action) {
                 is SplashViewModel.Action.NavigateMain -> {
                     onAuthenticated(action.uri)

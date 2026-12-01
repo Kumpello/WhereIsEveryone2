@@ -59,7 +59,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.google.android.gms.oss.licenses.v2.OssLicensesMenuActivity
 import com.kumpello.whereiseveryone.core.ui.components.Button
@@ -80,7 +79,7 @@ fun SettingsScreen(
     navController: NavController,
     versionName: String,
     onLoggedOut: () -> Unit,
-    viewModel: SettingsViewModel = viewModel(),
+    viewModel: SettingsViewModel,
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -89,7 +88,7 @@ fun SettingsScreen(
         Toast.makeText(context, R.string.settings_link_unavailable, Toast.LENGTH_SHORT).show()
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(viewModel) {
         viewModel.action.collect { action ->
             when (action) {
                 SettingsViewModel.Action.BackToMap -> navController.popBackStack()

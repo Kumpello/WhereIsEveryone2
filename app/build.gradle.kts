@@ -167,6 +167,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(platform(libs.koin.bom))
     implementation(libs.koin)
+    implementation(libs.koin.viewmodel)
     implementation(libs.timber)
 
     testImplementation(libs.test.junit)

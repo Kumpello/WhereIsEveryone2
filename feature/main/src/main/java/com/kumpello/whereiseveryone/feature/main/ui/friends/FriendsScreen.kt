@@ -15,9 +15,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -57,17 +55,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.kumpello.whereiseveryone.core.util.isAddFriendDeepLink
 import com.kumpello.whereiseveryone.core.presentation.AsyncState
 import com.kumpello.whereiseveryone.core.ui.components.ScreenHeader
@@ -88,7 +89,6 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
 import timber.log.Timber
 
 const val TAG = "FRIENDS_SCREEN"
@@ -96,11 +96,9 @@ const val TAG = "FRIENDS_SCREEN"
 @Composable
 fun FriendsScreen(
     navController: NavController,
+    friendsViewModel: FriendsViewModel,
+    addFriendViewModel: AddFriendViewModel,
     initialCategory: FriendState = FriendState.ACCEPTED,
-    friendsViewModel: FriendsViewModel = koinViewModel(),
-    addFriendViewModel: AddFriendViewModel = koinViewModel(
-        viewModelStoreOwner = LocalActivity.current as ComponentActivity
-    ),
 ) {
     val friendsState by friendsViewModel.state.collectAsStateWithLifecycle()
     val addFriendState by addFriendViewModel.state.collectAsStateWithLifecycle()
@@ -116,7 +114,7 @@ fun FriendsScreen(
         focusManager.clearFocus()
     }
 
-    LaunchedEffect(lifecycle) {
+    LaunchedEffect(lifecycle, friendsViewModel) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 friendsViewModel.trigger(FriendsViewModel.Event.CheckFriends)
@@ -159,7 +157,7 @@ fun FriendsScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(friendsViewModel) {
         friendsViewModel.action.collect { action ->
             when (action) {
                 FriendsViewModel.Action.BackToMap -> navController.popBackStack()
@@ -186,14 +184,32 @@ fun FriendsScreen(
         }
     }
 
+    LaunchedEffect(lifecycle, addFriendViewModel, friendsViewModel, context) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            addFriendViewModel.action.collect { action ->
+                when (action) {
+                    AddFriendViewModel.Action.OpenQrScanner -> scanFriendQrCode(context, addFriendViewModel::trigger)
+                    AddFriendViewModel.Action.NotifyFriendAdded -> friendsViewModel.trigger(FriendsViewModel.Event.CheckFriends)
+                    is AddFriendViewModel.Action.Toast -> Unit
+                }
+            }
+        }
+    }
+
     FriendsScreen(
         friendsViewState = friendsState,
+        addFriendViewState = addFriendState,
         initialCategory = initialCategory,
-        pendingLinkedFriend = addFriendState.pendingLinkedFriend,
         onAddFriendEvent = addFriendViewModel::trigger,
         onFriendsEvent = friendsViewModel::trigger,
-        onFriendAdded = { friendsViewModel.trigger(FriendsViewModel.Event.CheckFriends) },
-        onOpenNfcReading = { friendsViewModel.trigger(FriendsViewModel.Event.OpenNfcReadingDialog) },
+        onShareWithNfc = {
+            val adapter = NfcAdapter.getDefaultAdapter(context)
+            when {
+                adapter == null -> Toast.makeText(context, R.string.nfc_not_supported, Toast.LENGTH_SHORT).show()
+                !adapter.isEnabled -> Toast.makeText(context, R.string.nfc_disabled, Toast.LENGTH_SHORT).show()
+                else -> friendsViewModel.trigger(FriendsViewModel.Event.OpenNfcSharingDialog)
+            }
+        },
         onBack = { navController.popBackStack() }
     )
 }
@@ -201,16 +217,15 @@ fun FriendsScreen(
 @Composable
 private fun FriendsScreen(
     friendsViewState: FriendsViewModel.ViewState,
+    addFriendViewState: AddFriendViewModel.ViewState,
     onFriendsEvent: (FriendsViewModel.Event) -> Unit,
-    onFriendAdded: () -> Unit,
-    onOpenNfcReading: () -> Unit,
-    pendingLinkedFriend: String? = null,
     initialCategory: FriendState = FriendState.ACCEPTED,
     onAddFriendEvent: (AddFriendViewModel.Event) -> Unit = {},
+    onShareWithNfc: () -> Unit = {},
     onBack: () -> Unit = {},
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
-        pendingLinkedFriend?.let { username ->
+        addFriendViewState.pendingLinkedFriend?.let { username ->
             AddFriendDialog(
                 username = username,
                 trigger = onAddFriendEvent
@@ -301,9 +316,12 @@ private fun FriendsScreen(
                     )
                     FriendsActions(
                         modifier = Modifier.heightIn(max = actionsMaxHeight).verticalScroll(rememberScrollState()),
-                        onFriendAdded = onFriendAdded,
-                        onOpenNfcReading = onOpenNfcReading,
-                        onFriendsEvent = onFriendsEvent
+                        addFriendViewState = addFriendViewState,
+                        username = friendsViewState.username,
+                        onAddFriendEvent = onAddFriendEvent,
+                        onOpenNfcReading = { onFriendsEvent(FriendsViewModel.Event.OpenNfcReadingDialog) },
+                        onShowQr = { onFriendsEvent(FriendsViewModel.Event.OpenShareDialog) },
+                        onShareWithNfc = onShareWithNfc
                     )
                     FriendsListContent(
                         viewState = friendsViewState,
@@ -320,9 +338,12 @@ private fun FriendsScreen(
 @Composable
 private fun FriendsActions(
     modifier: Modifier = Modifier,
-    onFriendAdded: () -> Unit,
+    addFriendViewState: AddFriendViewModel.ViewState,
+    username: String,
+    onAddFriendEvent: (AddFriendViewModel.Event) -> Unit,
     onOpenNfcReading: () -> Unit,
-    onFriendsEvent: (FriendsViewModel.Event) -> Unit
+    onShowQr: () -> Unit,
+    onShareWithNfc: () -> Unit,
 ) {
     val pagerState = rememberPagerState { 2 }
     val scope = rememberCoroutineScope()
@@ -350,22 +371,35 @@ private fun FriendsActions(
         }
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) { page ->
             if (page == 0) {
-                if (LocalInspectionMode.current) {
-                    AddFriendContent(AddFriendViewModel.ViewState(addFriendNick = "", actionState = AsyncState.Idle), onEvent = {}, onOpenNfcReading = onOpenNfcReading)
-                } else {
-                    AddFriendContent(onFriendAdded = onFriendAdded, onOpenNfcReading = onOpenNfcReading)
-                }
+                AddFriendContent(
+                    viewState = addFriendViewState,
+                    onEvent = onAddFriendEvent,
+                    onOpenNfcReading = onOpenNfcReading
+                )
             } else {
-                val onShowQr = { onFriendsEvent(FriendsViewModel.Event.OpenShareDialog) }
-                val onTriggerNfc = { onFriendsEvent(FriendsViewModel.Event.OpenNfcSharingDialog) }
-                if (LocalInspectionMode.current) {
-                    ShareProfileContent(ShareProfileViewModel.ViewState(username = "Alex"), onEvent = {}, onShowQr = onShowQr, onTriggerNfc = onTriggerNfc)
-                } else {
-                    ShareProfileContent(onShowQr = onShowQr, onTriggerNfc = onTriggerNfc)
-                }
+                ShareProfileContent(
+                    username = username,
+                    onShowQr = onShowQr,
+                    onShareWithNfc = onShareWithNfc
+                )
             }
         }
     }
+}
+
+private fun scanFriendQrCode(context: Context, onEvent: (AddFriendViewModel.Event) -> Unit) {
+    val options = GmsBarcodeScannerOptions.Builder()
+        .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+        .enableAutoZoom()
+        .build()
+    GmsBarcodeScanning.getClient(context, options).startScan()
+        .addOnSuccessListener { barcode ->
+            barcode.rawValue?.let { value -> onEvent(AddFriendViewModel.Event.OnUriReceived(value.toUri())) }
+        }
+        .addOnFailureListener { exception ->
+            Timber.tag("QR_SCANNER").w(exception, "QR scan failed")
+            Toast.makeText(context, R.string.scanning_failed, Toast.LENGTH_SHORT).show()
+        }
 }
 
 private fun processNdefMessage(message: NdefMessage?, context: Context, viewModel: FriendsViewModel) {
@@ -562,9 +596,8 @@ fun FriendsWithDetailsPreview() {
                 username = "Janusz",
                 friendUsername = "Janusz"
             ),
+            addFriendViewState = AddFriendViewModel.ViewState(addFriendNick = "", actionState = AsyncState.Idle),
             onFriendsEvent = {},
-            onFriendAdded = {},
-            onOpenNfcReading = {},
         )
     }
 }
@@ -619,9 +652,8 @@ fun FriendsWithDetailsPreviewDark() {
                 username = "Janusz",
                 friendUsername = "Janusz"
             ),
+            addFriendViewState = AddFriendViewModel.ViewState(addFriendNick = "", actionState = AsyncState.Idle),
             onFriendsEvent = {},
-            onFriendAdded = {},
-            onOpenNfcReading = {},
         )
     }
 }
@@ -694,9 +726,8 @@ fun FriendsPreview() {
                 username = "Janusz",
                 friendUsername = "Janusz"
             ),
+            addFriendViewState = AddFriendViewModel.ViewState(addFriendNick = "", actionState = AsyncState.Idle),
             onFriendsEvent = {},
-            onFriendAdded = {},
-            onOpenNfcReading = {},
         )
     }
 }
@@ -769,9 +800,8 @@ fun FriendsPreviewDark() {
                 username = "Janusz",
                 friendUsername = "Janusz"
             ),
+            addFriendViewState = AddFriendViewModel.ViewState(addFriendNick = "", actionState = AsyncState.Idle),
             onFriendsEvent = {},
-            onFriendAdded = {},
-            onOpenNfcReading = {},
         )
     }
 }

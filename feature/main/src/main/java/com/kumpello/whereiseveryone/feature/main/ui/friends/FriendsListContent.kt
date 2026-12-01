@@ -22,7 +22,6 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -30,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kumpello.whereiseveryone.core.ui.theme.AppSize
 import com.kumpello.whereiseveryone.core.ui.theme.AppSpacing
 import com.kumpello.whereiseveryone.core.ui.theme.WhereIsEveryoneTheme
@@ -38,13 +36,6 @@ import com.kumpello.whereiseveryone.data.model.FriendState
 import com.kumpello.whereiseveryone.core.presentation.AsyncState
 import com.kumpello.whereiseveryone.feature.main.ui.model.Friend
 import kotlinx.coroutines.launch
-import org.koin.compose.viewmodel.koinViewModel
-
-@Composable
-fun FriendsListContent(viewModel: FriendsViewModel = koinViewModel()) {
-    val viewState by viewModel.state.collectAsStateWithLifecycle()
-    FriendsListContent(viewState = viewState, onEvent = viewModel::trigger)
-}
 
 @Composable
 fun FriendsListContent(

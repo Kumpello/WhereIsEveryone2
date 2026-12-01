@@ -20,7 +20,6 @@ import com.kumpello.whereiseveryone.feature.main.domain.usecase.ResumeSharingUse
 import com.kumpello.whereiseveryone.feature.main.domain.usecase.StopSharingUseCase
 import com.kumpello.whereiseveryone.feature.main.ui.friends.AddFriendViewModel
 import com.kumpello.whereiseveryone.feature.main.ui.friends.FriendsViewModel
-import com.kumpello.whereiseveryone.feature.main.ui.friends.ShareProfileViewModel
 import com.kumpello.whereiseveryone.feature.main.sharing.nfc.NfcSharingSession
 import com.kumpello.whereiseveryone.feature.main.ui.permissions.GetPermissionsStatusUseCase
 import com.kumpello.whereiseveryone.feature.main.domain.usecase.UpdateStatusUseCase
@@ -87,7 +86,6 @@ val mainModule = module {
         )
     }
     viewModel { AddFriendViewModel(get()) }
-    viewModel { ShareProfileViewModel(get()) }
 
     single { NfcSharingSession() }
     single { FriendRequestNotifications(androidContext(), get(), get(), get()) }

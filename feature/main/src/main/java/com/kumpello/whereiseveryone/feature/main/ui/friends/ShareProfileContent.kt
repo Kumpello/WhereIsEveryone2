@@ -1,7 +1,6 @@
 package com.kumpello.whereiseveryone.feature.main.ui.friends
 
 import com.kumpello.whereiseveryone.feature.main.R
-import android.nfc.NfcAdapter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,47 +12,26 @@ import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kumpello.whereiseveryone.core.ui.components.Button
 import com.kumpello.whereiseveryone.core.ui.theme.AppSpacing
-import org.koin.compose.viewmodel.koinViewModel
+import com.kumpello.whereiseveryone.core.ui.theme.WhereIsEveryoneTheme
 
 @Composable
 fun ShareProfileContent(
+    username: String,
     onShowQr: () -> Unit,
-    onTriggerNfc: () -> Unit,
-    viewModel: ShareProfileViewModel = koinViewModel()
+    onShareWithNfc: () -> Unit
 ) {
-    val viewState by viewModel.state.collectAsStateWithLifecycle()
-    ShareProfileContent(
-        viewState = viewState,
-        onEvent = viewModel::trigger,
-        onShowQr = onShowQr,
-        onTriggerNfc = onTriggerNfc
-    )
-}
-
-@Composable
-fun ShareProfileContent(
-    viewState: ShareProfileViewModel.ViewState,
-    onEvent: (ShareProfileViewModel.Event) -> Unit,
-    onShowQr: () -> Unit,
-    onTriggerNfc: () -> Unit
-) {
-    val context = LocalContext.current
-
     Column(
         modifier = Modifier.fillMaxWidth().padding(AppSpacing.md),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
     ) {
         Text(
-            text = stringResource(R.string.your_username_format, viewState.username),
+            text = stringResource(R.string.your_username_format, username),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
@@ -71,15 +49,9 @@ fun ShareProfileContent(
             Button.Secondary(
                 modifier = Modifier.weight(1f),
                 text = stringResource(R.string.nfc_share_cd),
-                icon = Icons.Default.Contactless
-            ) {
-                val nfcAdapter = NfcAdapter.getDefaultAdapter(context)
-                when {
-                    nfcAdapter == null -> onEvent(ShareProfileViewModel.Event.OnNfcNotSupported)
-                    !nfcAdapter.isEnabled -> onEvent(ShareProfileViewModel.Event.OnNfcDisabled)
-                    else -> onTriggerNfc()
-                }
-            }
+                icon = Icons.Default.Contactless,
+                onClick = onShareWithNfc
+            )
         }
     }
 }
@@ -87,12 +59,11 @@ fun ShareProfileContent(
 @Preview(showBackground = true)
 @Composable
 fun ShareProfileContentPreview() {
-    ShareProfileContent(
-        viewState = ShareProfileViewModel.ViewState(
-            username = "Janusz"
-        ),
-        onEvent = {},
-        onShowQr = {},
-        onTriggerNfc = {}
-    )
+    WhereIsEveryoneTheme {
+        ShareProfileContent(
+            username = "Janusz",
+            onShowQr = {},
+            onShareWithNfc = {}
+        )
+    }
 }

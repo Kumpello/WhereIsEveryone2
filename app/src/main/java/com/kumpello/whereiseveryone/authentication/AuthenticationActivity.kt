@@ -19,24 +19,17 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.kumpello.whereiseveryone.feature.authentication.navigation.AuthenticationRoute
-import com.kumpello.whereiseveryone.feature.authentication.ui.login.LoginViewModel
 import com.kumpello.whereiseveryone.feature.authentication.ui.login.LoginScreen
-import com.kumpello.whereiseveryone.feature.authentication.ui.signup.SignUpViewModel
 import com.kumpello.whereiseveryone.feature.authentication.ui.signup.SignUpScreen
-import com.kumpello.whereiseveryone.feature.authentication.ui.splash.SplashViewModel
 import com.kumpello.whereiseveryone.feature.authentication.ui.splash.SplashScreen
 import com.kumpello.whereiseveryone.core.ui.theme.WhereIsEveryoneTheme
 import com.kumpello.whereiseveryone.main.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
-import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.koin.compose.viewmodel.koinViewModel
 
 class AuthenticationActivity : ComponentActivity(), CoroutineScope by MainScope() {
-
-    private val loginViewModel: LoginViewModel by viewModel()
-    private val signUpViewModel: SignUpViewModel by viewModel()
-    private val splashViewModel: SplashViewModel by viewModel()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -66,26 +59,34 @@ class AuthenticationActivity : ComponentActivity(), CoroutineScope by MainScope(
                 navController = navController,
                 startDestination = AuthenticationRoute.Splash
             ) {
-                composable<AuthenticationRoute.Splash> {
+                composable<AuthenticationRoute.Splash> { entry ->
                     SplashScreen(
                         navController = navController,
                         initialUri = intent.data,
                         onAuthenticated = ::navigateMain,
-                        viewModel = splashViewModel
+                        viewModel = koinViewModel(viewModelStoreOwner = entry)
                     )
                 }
-                composable<AuthenticationRoute.Login> {
+                composable<AuthenticationRoute.Login> { entry ->
                     LoginScreen(
-                        navController = navController,
                         onAuthenticated = { navigateMain() },
-                        viewModel = loginViewModel
+                        onOpenSignUp = {
+                            if (!navController.popBackStack(AuthenticationRoute.SignUp, inclusive = false)) {
+                                navController.navigate(AuthenticationRoute.SignUp) { launchSingleTop = true }
+                            }
+                        },
+                        viewModel = koinViewModel(viewModelStoreOwner = entry)
                     )
                 }
-                composable<AuthenticationRoute.SignUp> {
+                composable<AuthenticationRoute.SignUp> { entry ->
                     SignUpScreen(
-                        navController = navController,
                         onAuthenticated = { navigateMain() },
-                        viewModel = signUpViewModel
+                        onOpenLogin = {
+                            if (!navController.popBackStack(AuthenticationRoute.Login, inclusive = false)) {
+                                navController.navigate(AuthenticationRoute.Login) { launchSingleTop = true }
+                            }
+                        },
+                        viewModel = koinViewModel(viewModelStoreOwner = entry)
                     )
                 }
             }

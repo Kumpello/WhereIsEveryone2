@@ -46,7 +46,6 @@ import com.kumpello.whereiseveryone.feature.main.notifications.FriendRequestNoti
 import com.kumpello.whereiseveryone.data.model.FriendState
 import com.kumpello.whereiseveryone.data.repository.FriendsStateRepository
 import com.kumpello.whereiseveryone.feature.main.ui.friends.AddFriendViewModel
-import com.kumpello.whereiseveryone.feature.main.ui.friends.ShareProfileViewModel
 import com.kumpello.whereiseveryone.feature.main.ui.friends.FriendsScreen
 import com.kumpello.whereiseveryone.feature.main.location.LocationService
 import com.kumpello.whereiseveryone.feature.main.ui.map.MapScreenViewModel
@@ -58,13 +57,13 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.koin.compose.viewmodel.koinViewModel
 import timber.log.Timber
 
 class MainActivity : ComponentActivity() {
 
     private val mapScreenViewModel: MapScreenViewModel by viewModel()
     private val addFriendViewModel: AddFriendViewModel by viewModel()
-    private val shareProfileViewModel: ShareProfileViewModel by viewModel()
     private val settingsViewModel: SettingsViewModel by viewModel()
 
     private val preferencesManager: PreferencesManager by inject()
@@ -135,22 +134,6 @@ class MainActivity : ComponentActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                shareProfileViewModel.action.collect { action ->
-                    when (action) {
-                        is ShareProfileViewModel.Action.Toast -> {
-                            Toast.makeText(
-                                this@MainActivity,
-                                getString(action.id),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    }
-                }
-            }
-        }
-
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
                 addFriendViewModel.action.collect { action ->
                     when (action) {
                         is AddFriendViewModel.Action.NotifyFriendAdded -> {
@@ -169,7 +152,7 @@ class MainActivity : ComponentActivity() {
                             ).show()
                         }
 
-                        else -> Unit
+                        AddFriendViewModel.Action.OpenQrScanner -> Unit
                     }
                 }
             }
@@ -326,10 +309,11 @@ class MainActivity : ComponentActivity() {
             predictivePopEnterTransition = { transitions.enter(targetState.destination) },
             predictivePopExitTransition = { transitions.exit(initialState.destination) }
         ) {
-            composable<MainRoute.Map> {
+            composable<MainRoute.Map> { entry ->
                 MapScreen(
                     navController = controller,
                     screenViewModel = mapScreenViewModel,
+                    mapViewModel = koinViewModel(viewModelStoreOwner = entry),
                     onNavigationIconPositioned = { route, center ->
                         transitions.updateIconCenter(route, center)
                     }
@@ -341,6 +325,8 @@ class MainActivity : ComponentActivity() {
                     FriendsScreen(
                         navController = controller,
                         initialCategory = if (route.showIncomingRequests) FriendState.PENDING_INCOMING else FriendState.ACCEPTED,
+                        friendsViewModel = koinViewModel(viewModelStoreOwner = entry),
+                        addFriendViewModel = addFriendViewModel,
                     )
                 }
             }

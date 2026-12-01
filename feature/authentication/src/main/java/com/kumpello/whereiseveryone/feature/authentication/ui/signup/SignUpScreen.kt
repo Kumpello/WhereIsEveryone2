@@ -37,9 +37,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
-import com.kumpello.whereiseveryone.feature.authentication.navigation.AuthenticationRoute
 import com.kumpello.whereiseveryone.feature.authentication.ui.components.AuthLayout
 import com.kumpello.whereiseveryone.feature.authentication.ui.components.RememberPasswordToggle
 import com.kumpello.whereiseveryone.core.ui.components.TextField
@@ -52,9 +49,9 @@ import com.kumpello.whereiseveryone.core.ui.theme.WhereIsEveryoneTheme
 
 @Composable
 fun SignUpScreen(
-    navController: NavController,
     onAuthenticated: () -> Unit,
-    viewModel: SignUpViewModel = viewModel()
+    onOpenLogin: () -> Unit,
+    viewModel: SignUpViewModel
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -67,7 +64,7 @@ fun SignUpScreen(
         focusManager.clearFocus()
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(viewModel) {
         viewModel.action.collect { action ->
             when (action) {
                 SignUpViewModel.Action.CredentialsError -> Toast.makeText(
@@ -80,7 +77,7 @@ fun SignUpScreen(
                 SignUpViewModel.Action.NavigateMain -> {
                     onAuthenticated()
                 }
-                SignUpViewModel.Action.NavigateLogin -> navController.navigate(AuthenticationRoute.Login)
+                SignUpViewModel.Action.NavigateLogin -> onOpenLogin()
             }
         }
     }
