@@ -144,6 +144,29 @@ Before modifying architecture or public APIs:
 - Ask before destructive or irreversible operations unless already authorized.
 - Never commit secrets or local configuration files.
 
+### App versioning
+
+Bump `defaultConfig.versionName` in `app/build.gradle.kts` once per completed
+change that affects the application, such as its behavior, UI, packaged resources,
+or runtime configuration. Skip the bump for `AGENTS.md` edits and other changes
+that have no effect on the application, such as documentation-only and test-only
+changes. If a task includes several edits, use the largest increment applicable
+to the changes that affect the application.
+
+- Add `0.01` for fixes or tiny changes, for example `0.9` → `0.91`.
+- Add `0.1` for major changes, such as a substantial feature or behavior change.
+  For example, `1.2` → `1.3`.
+
+Use exact decimal arithmetic. Keep at least one decimal digit and omit
+unnecessary trailing zeros. Before applying a bump that changes the whole-number
+part, state the current and proposed versions and ask the user to confirm.
+This applies to either increment, including `0.9` → `1.0`, `1.9` → `2.0`,
+`1.99` → `2.0`, and jumps that land above a whole number such as `1.95` → `2.05`.
+Continue other authorized work while the version bump awaits explicit approval.
+
+Apply this rule to `versionName`. The Play release workflow supplies `versionCode`
+separately for each build.
+
 ### New files and staging
 
 After creating a file intended to be committed, stage it with `git add -- <path>`.
