@@ -68,7 +68,7 @@ android {
             }
             .orElse(1)
             .get()
-        versionName = "0.9"
+        versionName = "0.91"
 
         if (useMapboxVulkan) {
             ndk.abiFilters += "arm64-v8a"

@@ -5,6 +5,7 @@ import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesManag
 import com.kumpello.whereiseveryone.data.device.DeviceIdProvider
 import com.kumpello.whereiseveryone.data.repository.AuthenticationRepository
 import com.kumpello.whereiseveryone.data.network.model.AuthResponse
+import java.net.HttpURLConnection.HTTP_CONFLICT
 
 class LoginUseCase(
     private val authenticationRepository: AuthenticationRepository,
@@ -16,48 +17,31 @@ class LoginUseCase(
         username: String,
         password: String
     ): Response {
-        val response = login(
-            username = username,
-            password = password
-        )
-        if (response.authResponse is AuthResponse.AuthData) {
-            saveUserData(response)
+        val deviceToken = deviceIdProvider.getDeviceId()
+        val initialResponse = authenticationRepository.logIn(username, password, deviceToken)
+        val response = if (initialResponse is AuthResponse.ErrorData && initialResponse.code == HTTP_CONFLICT) {
+            // The server revokes the conflicting session before returning 409.
+            authenticationRepository.logIn(username, password, deviceToken)
+        } else {
+            initialResponse
         }
-        return when (response.authResponse) {
-            is AuthResponse.AuthData -> Response.Success
+        return when (response) {
+            is AuthResponse.AuthData -> {
+                saveUserData(username, response)
+                Response.Success
+            }
             is AuthResponse.ErrorData -> Response.Error
         }
     }
 
-    private suspend fun login(username: String, password: String): AuthResponseWithParams {
-        val deviceToken = deviceIdProvider.getDeviceId()
-        return AuthResponseWithParams(
-            username = username,
-            password = password,
-            authResponse = authenticationRepository.logIn(
-                username,
-                password,
-                deviceToken
-            )
-        )
-    }
-
-    private suspend fun saveUserData(responseWithParams: AuthResponseWithParams) {
-        if (responseWithParams.authResponse is AuthResponse.AuthData) {
-            preferencesManager.save(PreferencesKey.AuthToken, responseWithParams.authResponse.token)
-            preferencesManager.save(PreferencesKey.AuthRefreshToken, responseWithParams.authResponse.refresh_token)
-            preferencesManager.save(PreferencesKey.UserName, responseWithParams.username)
-        }
+    private suspend fun saveUserData(username: String, authData: AuthResponse.AuthData) {
+        preferencesManager.save(PreferencesKey.AuthToken, authData.token)
+        preferencesManager.save(PreferencesKey.AuthRefreshToken, authData.refresh_token)
+        preferencesManager.save(PreferencesKey.UserName, username)
     }
 
     sealed class Response {
         data object Success : Response()
         data object Error : Response()
     }
-
-    private data class AuthResponseWithParams(
-        val username: String,
-        val password: String,
-        val authResponse: AuthResponse
-    )
 }
