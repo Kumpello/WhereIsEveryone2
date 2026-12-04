@@ -14,8 +14,11 @@ internal fun resolveLocationUpdateType(
     else -> LocationService.UpdateType.Background
 }
 
-internal fun shouldAcquireLocations(sharingEnabled: Boolean, appForeground: Boolean) =
-    sharingEnabled || appForeground
+internal fun shouldAcquireLocations(
+    sharingEnabled: Boolean,
+    appForeground: Boolean,
+    backgroundLocationAllowed: Boolean,
+) = appForeground || (sharingEnabled && backgroundLocationAllowed)
 
 internal fun LocationService.UpdateType.uploadIntervalMillis(): Long = when (this) {
     LocationService.UpdateType.Charging, LocationService.UpdateType.CarMode -> 1_000L

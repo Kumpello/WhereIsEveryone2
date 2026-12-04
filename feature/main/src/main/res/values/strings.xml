@@ -99,6 +99,9 @@
     <string name="error_resuming_sharing">Error occurred during resuming sharing</string>
     <string name="permissions_message">Let friends see you on the map. You can pause sharing any time.</string>
     <string name="permission_background_location_hint">Allow background location in Android settings to share while using other apps.</string>
+    <string name="background_location_disclosure_title">Share location in the background</string>
+    <string name="background_location_disclosure_message">When sharing is on, WhereIsEveryone collects your location in the background, including while you use other apps or lock your phone. It sends updates so accepted friends can see you on the map and uses your location to alert you when friends are nearby. You can pause sharing at any time.</string>
+    <string name="background_location_disclosure_settings">To share in the background, choose %1$s in Android location settings.</string>
     <string name="permission_notifications_hint">Allow notifications for sharing status and friend alerts.</string>
     <string name="permission_continue">Continue</string>
     <string name="allow">Allow</string>
@@ -132,7 +135,7 @@
     <string name="settings_start_sharing_location">Start sharing location</string>
     <string name="settings_delete_location_data">Delete your location data</string>
     <string name="settings_adaptive_background_refresh">Adaptive background refresh</string>
-    <string name="settings_activity_permission_description">Allow Physical activity access to refresh your shared location more often while walking and less often while stationary.</string>
+    <string name="settings_activity_permission_description">During background location sharing, the app uses the optional Physical activity permission to tell when you are walking or still. It updates your location more often while you walk and less often while you are still to save battery. If you skip this permission, background sharing uses its standard update interval.</string>
     <string name="settings_activity_permission_granted">Physical activity access granted.</string>
     <string name="settings_activity_permission_allow">Allow Physical activity access</string>
     <string name="settings_activity_permission_open_settings">Open Android app settings</string>

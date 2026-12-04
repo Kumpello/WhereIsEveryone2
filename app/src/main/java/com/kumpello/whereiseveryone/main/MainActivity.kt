@@ -1,6 +1,8 @@
 package com.kumpello.whereiseveryone.main
 
 import android.Manifest.permission.ACCESS_BACKGROUND_LOCATION
+import android.Manifest.permission.ACCESS_COARSE_LOCATION
+import android.Manifest.permission.ACCESS_FINE_LOCATION
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.nfc.NfcAdapter
@@ -19,8 +21,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.boundsInRoot
@@ -47,6 +51,7 @@ import com.kumpello.whereiseveryone.feature.main.navigation.MainActivityIntentFa
 import com.kumpello.whereiseveryone.feature.main.notifications.FriendRequestNotifications
 import com.kumpello.whereiseveryone.data.model.FriendState
 import com.kumpello.whereiseveryone.data.repository.FriendsStateRepository
+import com.kumpello.whereiseveryone.feature.main.ui.components.BackgroundLocationDisclosure
 import com.kumpello.whereiseveryone.feature.main.ui.friends.AddFriendViewModel
 import com.kumpello.whereiseveryone.feature.main.ui.friends.FriendsScreen
 import com.kumpello.whereiseveryone.feature.main.location.LocationService
@@ -76,6 +81,8 @@ class MainActivity : ComponentActivity() {
     private val friendRequestNotifications: FriendRequestNotifications by inject()
 
     private lateinit var permissionsLauncher: ActivityResultLauncher<Array<String>>
+    private lateinit var backgroundLocationLauncher: ActivityResultLauncher<String>
+    private var showBackgroundLocationDisclosure by mutableStateOf(false)
 
     private var nfcAdapter: NfcAdapter? = null
 
@@ -119,8 +126,10 @@ class MainActivity : ComponentActivity() {
         }
 
         permissionsLauncher = getPermissionsLauncher()
-        // Initialize permissions
-        mapScreenViewModel.trigger(MapScreenViewModel.Event.SetPermissions(mapScreenViewModel.getPermissions(this)))
+        backgroundLocationLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            refreshPermissions()
+        }
+        showBackgroundLocationDisclosure = savedInstanceState?.getBoolean(SHOW_BACKGROUND_LOCATION_DISCLOSURE) == true
 
         setContent {
             WhereIsEveryoneTheme {
@@ -129,6 +138,20 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     MainScreen()
+                    if (showBackgroundLocationDisclosure) {
+                        BackgroundLocationDisclosure(
+                            backgroundPermissionOption = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                packageManager.backgroundPermissionOptionLabel.toString()
+                            } else null,
+                            onContinue = {
+                                showBackgroundLocationDisclosure = false
+                                if (hasForegroundLocationPermission() && needsBackgroundLocationPermission()) {
+                                    backgroundLocationLauncher.launch(ACCESS_BACKGROUND_LOCATION)
+                                }
+                            },
+                            onDismiss = { showBackgroundLocationDisclosure = false },
+                        )
+                    }
                 }
             }
         }
@@ -165,17 +188,7 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 mapScreenViewModel.action.collect { action ->
                     when (action) {
-                        is MapScreenViewModel.Action.ShowPermissionSettings -> requestPermissionsOrStart(
-                            permissionsLauncher,
-                            action.permissions
-                        ) {
-                            lifecycleScope.launch {
-                                val isEnabled = preferencesManager.get(PreferencesKey.LocationSharingEnabled) ?: true
-                                if (isEnabled) {
-                                    locationService.startLocationService()
-                                }
-                            }
-                        }
+                        is MapScreenViewModel.Action.ShowPermissionSettings -> requestPermissionsOrShowDisclosure(action.permissions)
 
                         else -> Unit
                     }
@@ -192,8 +205,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        refreshPermissions()
         locationService.setAppForeground(true)
-        if (!mapScreenViewModel.state.value.permissions.containsValue(false)) {
+        if (hasForegroundLocationPermission()) {
             // The service also supplies local map fixes when sharing is paused.
             locationService.startLocationService()
         }
@@ -202,6 +216,11 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         locationService.setAppForeground(false)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(SHOW_BACKGROUND_LOCATION_DISCLOSURE, showBackgroundLocationDisclosure)
     }
 
     private fun navigateToAuthentication() {
@@ -237,51 +256,41 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun getPermissionsLauncher(): ActivityResultLauncher<Array<String>> {
-        return registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissionsResult ->
-            if (!permissionsResult.containsValue(false)) {
+        return registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            refreshPermissions()
+            if (hasForegroundLocationPermission()) {
                 locationService.startLocationService()
-                requestBackgroundPermissionIfNeeded(permissionsLauncher)
-            } else {
-                //TODO: Action when user deny permissions
+                showBackgroundLocationDisclosure = needsBackgroundLocationPermission()
             }
-            mapScreenViewModel.trigger(MapScreenViewModel.Event.SetPermissions(mapScreenViewModel.getPermissions(this)))
         }
     }
 
-    private fun requestPermissionsOrStart(
-        permissionLauncher: ActivityResultLauncher<Array<String>>,
-        permissions: Map<String, Boolean>,
-        onAllPermissionsGranted: () -> Unit
-    ) {
-        val neededPermissions = permissions
-            .filter { (permission, granted) ->
-                val isBackground = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && permission == ACCESS_BACKGROUND_LOCATION
-                !granted && !isBackground
+    private fun requestPermissionsOrShowDisclosure(permissions: Map<String, Boolean>) {
+        val hasForegroundLocation = hasForegroundLocationPermission()
+        val neededPermissions = permissions.filter { (permission, granted) ->
+            when (permission) {
+                ACCESS_BACKGROUND_LOCATION -> false
+                ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION -> !hasForegroundLocation
+                else -> !granted
             }
-            .keys
+        }.keys
         if (neededPermissions.isNotEmpty()) {
-            permissionLauncher.launch(neededPermissions.toTypedArray())
+            permissionsLauncher.launch(neededPermissions.toTypedArray())
         } else {
-            onAllPermissionsGranted()
+            showBackgroundLocationDisclosure = hasForegroundLocation && needsBackgroundLocationPermission()
         }
     }
 
-    private fun requestBackgroundPermissionIfNeeded(permissionLauncher: ActivityResultLauncher<Array<String>>) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && shouldRequestBackgroundPermission()) {
-            permissionLauncher.launch(arrayOf(ACCESS_BACKGROUND_LOCATION))
-        }
+    private fun refreshPermissions() {
+        mapScreenViewModel.trigger(MapScreenViewModel.Event.SetPermissions(mapScreenViewModel.getPermissions(this)))
     }
 
-    private fun shouldRequestBackgroundPermission(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ContextCompat.checkSelfPermission(
-                this,
-                ACCESS_BACKGROUND_LOCATION
-            ) != PackageManager.PERMISSION_GRANTED
-        } else {
-            false
-        }
-    }
+    private fun hasForegroundLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(this, ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun needsBackgroundLocationPermission(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+        ContextCompat.checkSelfPermission(this, ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED
 
     @Composable
     private fun MainScreen() {
@@ -377,5 +386,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val TAG = "MAIN_ACTIVITY"
+        private const val SHOW_BACKGROUND_LOCATION_DISCLOSURE = "show_background_location_disclosure"
     }
 }

@@ -322,14 +322,17 @@ private fun BackgroundActivityPermissionContent(
             style = MaterialTheme.typography.bodyLarge,
         )
         Text(
-            text = stringResource(
-                if (isGranted) R.string.settings_activity_permission_granted
-                else R.string.settings_activity_permission_description
-            ),
+            text = stringResource(R.string.settings_activity_permission_description),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (!isGranted) {
+        if (isGranted) {
+            Text(
+                text = stringResource(R.string.settings_activity_permission_granted),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
             TextButton(onClick = onAction) {
                 Text(stringResource(
                     if (needsAppSettings) R.string.settings_activity_permission_open_settings

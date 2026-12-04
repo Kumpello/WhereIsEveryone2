@@ -14,10 +14,16 @@ import org.junit.Test
 class LocationRefreshPolicyTest {
     @Test
     fun `paused sharing serves the visible map locally and stops GPS in background`() {
-        assertTrue(shouldAcquireLocations(false, true))
-        assertFalse(shouldAcquireLocations(false, false))
-        assertTrue(shouldAcquireLocations(true, false))
-        assertTrue(shouldAcquireLocations(true, true))
+        assertTrue(shouldAcquireLocations(sharingEnabled = false, appForeground = true, backgroundLocationAllowed = true))
+        assertFalse(shouldAcquireLocations(sharingEnabled = false, appForeground = false, backgroundLocationAllowed = true))
+        assertTrue(shouldAcquireLocations(sharingEnabled = true, appForeground = false, backgroundLocationAllowed = true))
+        assertTrue(shouldAcquireLocations(sharingEnabled = true, appForeground = true, backgroundLocationAllowed = true))
+    }
+
+    @Test
+    fun `declining background location still lets the visible map acquire fixes`() {
+        assertTrue(shouldAcquireLocations(sharingEnabled = true, appForeground = true, backgroundLocationAllowed = false))
+        assertFalse(shouldAcquireLocations(sharingEnabled = true, appForeground = false, backgroundLocationAllowed = false))
     }
     @Test
     fun `charging takes priority over visibility and forced foreground`() {

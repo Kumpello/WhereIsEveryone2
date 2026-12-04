@@ -132,10 +132,12 @@ strategy; never expose download/signing credentials by switching to pull_request
 
 ## 7. Before expanding beyond internal testing
 
-The app declares background location and location/data-sync foreground services. Prepare
-accurate permissions declarations, an in-app location disclosure before permission requests,
-a hosted privacy policy linked inside the app, account-deletion support, a Data safety form,
-and reviewer access if requested. This setup work is not a completed Play policy audit.
+The app declares background location and a location foreground service. Before requesting
+background access, the app explains how it uses location for sharing and nearby-friend
+alerts. For Play review, record the disclosure, the Android permission screen, and location
+sharing while the app is in the background. Prepare the permissions declarations, a hosted
+privacy policy linked inside the app, account-deletion support, a Data safety form, and
+reviewer access if requested.
 Internal-only apps are exempt from the Data safety section, but that is not a general exemption
 from user-data obligations. Fill out only statements verified against the actual app/backend/SDKs.
 

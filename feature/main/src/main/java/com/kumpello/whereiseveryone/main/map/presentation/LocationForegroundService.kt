@@ -34,7 +34,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.ActivityRecognitionClient
 import com.google.android.gms.location.FusedLocationProviderClient
-import com.google.android.gms.location.Granularity.GRANULARITY_FINE
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
@@ -459,17 +458,14 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
         manager.notify(420, createNotification())
     }
 
+    private fun hasBackgroundLocationPermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+
     private fun checkPermissions(): Boolean {
-        val backgroundPermission =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION)
-            } else {
-                PackageManager.PERMISSION_GRANTED
-            }
         val fineLocationPermission = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
         val coarseLocationPermission = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)
 
-        return backgroundPermission == PackageManager.PERMISSION_GRANTED ||
+        return hasBackgroundLocationPermission() ||
                 fineLocationPermission == PackageManager.PERMISSION_GRANTED ||
                 coarseLocationPermission == PackageManager.PERMISSION_GRANTED
     }
@@ -501,8 +497,11 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
             isSharingEnabled = snapshot.isSharingEnabled,
         ))
         locationServiceProxy.updateForcedForegroundStatus(snapshot.forcedForegroundStatus)
-        val acquireLocations = isServiceStarted && scope.isActive &&
-            shouldAcquireLocations(snapshot.isSharingEnabled, snapshot.isAppForeground)
+        val acquireLocations = isServiceStarted && scope.isActive && shouldAcquireLocations(
+            sharingEnabled = snapshot.isSharingEnabled,
+            appForeground = snapshot.isAppForeground,
+            backgroundLocationAllowed = hasBackgroundLocationPermission(),
+        )
         updateMotionRecognition(
             enabled = acquireLocations && mode == LocationService.UpdateType.Background &&
                 hasActivityRecognitionPermission(),
@@ -680,7 +679,6 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
     }
 
     private fun getChargingRequest() = LocationRequest.Builder(0L)
-        .setGranularity(GRANULARITY_FINE)
         .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
         .setMinUpdateIntervalMillis(0L)
         .setMaxUpdateDelayMillis(0L)
@@ -689,7 +687,6 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
         .build()
 
     private fun getCarModeRequest() = LocationRequest.Builder(1_000L)
-        .setGranularity(GRANULARITY_FINE)
         .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
         .setMinUpdateIntervalMillis(1_000L)
         .setMaxUpdateDelayMillis(0L)
@@ -697,7 +694,6 @@ class LocationForegroundService : Service(), LocationServiceProxy.LocationServic
         .build()
 
     private fun State.LocationRequestSettings.toLocationRequest() = LocationRequest.Builder(interval)
-        .setGranularity(GRANULARITY_FINE)
         .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
         .setWaitForAccurateLocation(true)
         .setMaxUpdateAgeMillis(maxAge)

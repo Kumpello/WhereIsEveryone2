@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -110,6 +112,36 @@ fun LocationPermissionDialog(
     }
 }
 
+@Composable
+fun BackgroundLocationDisclosure(
+    backgroundPermissionOption: String?,
+    onContinue: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.background_location_disclosure_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                Text(stringResource(R.string.background_location_disclosure_message))
+                if (backgroundPermissionOption != null) {
+                    Text(stringResource(R.string.background_location_disclosure_settings, backgroundPermissionOption))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onContinue) {
+                Text(stringResource(R.string.permission_continue))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.not_now))
+            }
+        },
+    )
+}
+
 @Preview(name = "Light", showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_NO)
 @Preview(name = "Dark", showBackground = true, widthDp = 360, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
@@ -118,6 +150,18 @@ private fun NotificationPreview() {
         LocationPermissionDialog(
             showBackgroundHint = true,
             showNotificationHint = true,
+            onContinue = {},
+            onDismiss = {},
+        )
+    }
+}
+
+@Preview(name = "Background location", showBackground = true, widthDp = 360)
+@Composable
+private fun BackgroundLocationDisclosurePreview() {
+    WhereIsEveryoneTheme {
+        BackgroundLocationDisclosure(
+            backgroundPermissionOption = "Allow all the time",
             onContinue = {},
             onDismiss = {},
         )

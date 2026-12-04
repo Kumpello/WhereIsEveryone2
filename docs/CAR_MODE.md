@@ -112,9 +112,11 @@ supported devices, and the service processes the newest fix in a delivered batch
 
 With sharing paused, the service supplies local fixes to the visible map in every
 mode, but uploads nothing to our backend. Local acquisition stops when the Activity
-enters background. Car Mode continues its one-second acquisition in background
-when sharing is enabled. Mapbox receives fixes from the same service and
-keeps its standard animation and compass/course handling.
+enters background. When sharing is enabled, Car Mode continues its one-second
+acquisition in background on Android 10 and later only if the user granted
+background location access. Android 9 uses its existing location permission.
+Mapbox receives fixes from the same service and keeps its standard animation and
+compass/course handling.
 
 There is one conflated upload queue and one uploader. Location consumers receive
 the service's latest fix without artificial delays; `StateFlow` conflation keeps
