@@ -8,7 +8,7 @@ android {
     namespace = "com.kumpello.whereiseveryone.feature.main"
     compileSdk {
         version = release(37) {
-            minorApiLevel = 1
+            minorApiLevel = 2
         }
     }
 

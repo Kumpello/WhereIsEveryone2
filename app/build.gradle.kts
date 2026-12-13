@@ -48,7 +48,7 @@ android {
     namespace = "com.kumpello.whereiseveryone"
     compileSdk {
         version = release(37) {
-            minorApiLevel = 1
+            minorApiLevel = 2
         }
     }
 
@@ -68,7 +68,7 @@ android {
             }
             .orElse(1)
             .get()
-        versionName = "0.93"
+        versionName = "0.94"
 
         if (useMapboxVulkan) {
             ndk.abiFilters += "arm64-v8a"
