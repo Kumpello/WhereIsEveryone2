@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -86,11 +85,10 @@ fun MapContent(
         }
 
         if (state.isCarMode) {
-            DrivingSpeedCard(
+            DrivingSpeedBadge(
                 speedKmh = state.speedKmh,
                 modifier = Modifier.align(Alignment.BottomEnd).safeDrawingPadding()
-                    .padding(end = AppSpacing.md, bottom = AppSpacing.xxl + AppSpacing.xl)
-                    .width(AppSize.touchTarget * 3 + AppSpacing.md),
+                    .padding(end = AppSpacing.md, bottom = AppSpacing.xxl + AppSpacing.xl),
             )
         }
 

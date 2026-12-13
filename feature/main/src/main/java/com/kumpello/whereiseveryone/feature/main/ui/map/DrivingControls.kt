@@ -1,11 +1,11 @@
 package com.kumpello.whereiseveryone.feature.main.ui.map
 
 import android.content.res.Configuration
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.kumpello.whereiseveryone.core.ui.components.AppDialog
 import com.kumpello.whereiseveryone.core.ui.components.Button
 import com.kumpello.whereiseveryone.core.ui.theme.AppElevation
@@ -27,10 +28,12 @@ import com.kumpello.whereiseveryone.core.ui.theme.AppSize
 import com.kumpello.whereiseveryone.core.ui.theme.AppSpacing
 import com.kumpello.whereiseveryone.core.ui.theme.WhereIsEveryoneTheme
 import com.kumpello.whereiseveryone.core.util.formatDistance
-import com.kumpello.whereiseveryone.feature.main.R
 import com.kumpello.whereiseveryone.data.repository.RoadInterceptionEstimate
-import androidx.compose.ui.unit.dp
+import com.kumpello.whereiseveryone.data.repository.RoadPoint
+import com.kumpello.whereiseveryone.feature.main.R
+import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 @Composable
 internal fun CarSuggestionDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
@@ -45,7 +48,7 @@ internal fun CarSuggestionDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
 }
 
 @Composable
-internal fun DrivingSpeedCard(modifier: Modifier = Modifier, speedKmh: Double?) {
+internal fun DrivingSpeedBadge(modifier: Modifier = Modifier, speedKmh: Double?) {
     val locale = LocalConfiguration.current.locales[0]
     Surface(
         modifier = modifier,
@@ -54,33 +57,52 @@ internal fun DrivingSpeedCard(modifier: Modifier = Modifier, speedKmh: Double?) 
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = AppElevation.floating,
     ) {
-        Column(modifier = Modifier.padding(AppSpacing.md), verticalArrangement = Arrangement.spacedBy(AppSpacing.xxs)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs)) {
-                Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(AppSize.icon))
-                Text(stringResource(R.string.car_mode), style = MaterialTheme.typography.labelLarge)
-            }
+        Row(
+            modifier = Modifier.padding(horizontal = AppSpacing.sm, vertical = AppSpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Default.DirectionsCar,
+                contentDescription = stringResource(R.string.car_mode),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(AppSize.icon),
+            )
             Text(
+                modifier = Modifier.alignByBaseline(),
                 text = speedKmh?.let { String.format(locale, "%.0f", it) } ?: "—",
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.primary,
             )
-            Text(stringResource(R.string.kilometers_per_hour), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                modifier = Modifier.alignByBaseline(),
+                text = stringResource(R.string.kilometers_per_hour),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
 
 @Composable
 internal fun CarTrackingDetails(info: CarTrackingInfo) {
-    val locale = LocalConfiguration.current.locales[0]
     if (info.isLocationStale) {
         Text(stringResource(R.string.car_tracking_stale), style = MaterialTheme.typography.bodySmall)
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.xxs)) {
-        val speed = info.friendSpeedKmh?.let { String.format(locale, "%.0f", it) } ?: "—"
-        val difference = info.speedDifferenceKmh?.let { String.format(locale, "%+.0f", it) } ?: "—"
-        Text(stringResource(R.string.driver_speed_format, speed), style = MaterialTheme.typography.bodySmall)
-        Text(stringResource(R.string.speed_difference_format, difference), style = MaterialTheme.typography.bodySmall)
+        val speed = info.friendSpeedKmh?.let { stringResource(R.string.friend_speed_format, it.roundToInt()) }
+            ?: stringResource(R.string.friend_speed_unavailable)
+        Text(speed, style = MaterialTheme.typography.bodySmall)
+        info.speedDifferenceKmh?.let { difference ->
+            val amount = abs(difference).roundToInt()
+            val comparison = when {
+                amount == 0 -> stringResource(R.string.speed_same)
+                difference > 0 -> stringResource(R.string.speed_faster_format, amount)
+                else -> stringResource(R.string.speed_slower_format, amount)
+            }
+            Text(comparison, style = MaterialTheme.typography.bodySmall)
+        }
         if (info.isPredictive) {
             InterceptionDetails(info.interceptionEstimate)
         } else {
@@ -129,10 +151,44 @@ private fun formatTravelTime(seconds: Double): String {
     else stringResource(R.string.eta_hours_minutes_format, minutes / 60, minutes % 60)
 }
 
-@Preview(showBackground = true)
 @Composable
-private fun DrivingSpeedPreview() {
-    WhereIsEveryoneTheme { DrivingSpeedCard(speedKmh = 72.0) }
+private fun TrackingPreviewSurface(info: CarTrackingInfo) {
+    WhereIsEveryoneTheme {
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            Column(Modifier.padding(AppSpacing.sm)) {
+                CarTrackingDetails(info)
+            }
+        }
+    }
+}
+
+@Preview(name = "City", showBackground = true)
+@Preview(name = "City • dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun DrivingSpeedBadgePreview() {
+    WhereIsEveryoneTheme { DrivingSpeedBadge(speedKmh = 48.6) }
+}
+
+@Preview(name = "Highway • large text", showBackground = true, fontScale = 1.3f)
+@Composable
+private fun HighwaySpeedPreview() {
+    WhereIsEveryoneTheme { DrivingSpeedBadge(speedKmh = 120.0) }
+}
+
+@Preview(name = "Stopped", showBackground = true)
+@Composable
+private fun StoppedSpeedPreview() {
+    WhereIsEveryoneTheme { DrivingSpeedBadge(speedKmh = 0.0) }
+}
+
+@Preview(name = "Speed unavailable", showBackground = true)
+@Composable
+private fun UnavailableSpeedPreview() {
+    WhereIsEveryoneTheme { DrivingSpeedBadge(speedKmh = null) }
 }
 
 @Preview(name = "Light", showBackground = true, widthDp = 360, heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_NO)
@@ -146,35 +202,100 @@ private fun CarSuggestionDialogPreview() {
     }
 }
 
-@Preview(name = "Light", showBackground = true, widthDp = 360, heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_NO)
-@Preview(name = "Dark", showBackground = true, widthDp = 360, heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Latest location", widthDp = 248)
+@Preview(name = "Latest location • dark", widthDp = 248, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun CarTrackingDetailsPreview() {
-    WhereIsEveryoneTheme {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(
-                modifier = Modifier.padding(AppSpacing.md),
-                verticalArrangement = Arrangement.spacedBy(AppSpacing.lg)
-            ) {
-                CarTrackingDetails(
-                    info = CarTrackingInfo(
-                        friendSpeedKmh = 72.0,
-                        speedDifferenceKmh = -8.0,
-                        travelSeconds = 360.0,
-                        routeDistanceMeters = 7200.0,
-                        isLocationStale = false
-                    )
-                )
-                CarTrackingDetails(
-                    info = CarTrackingInfo(
-                        friendSpeedKmh = null,
-                        speedDifferenceKmh = null,
-                        travelSeconds = null,
-                        routeDistanceMeters = null,
-                        isLocationStale = true
-                    )
-                )
-            }
-        }
-    }
+    TrackingPreviewSurface(
+        CarTrackingInfo(
+            friendSpeedKmh = 72.0,
+            speedDifferenceKmh = -8.0,
+            travelSeconds = 360.0,
+            routeDistanceMeters = 7200.0,
+            isLocationStale = false,
+        )
+    )
+}
+
+@Preview(name = "Predicted meeting", widthDp = 248)
+@Composable
+private fun CarTrackingMeetingPreview() {
+    TrackingPreviewSurface(
+        CarTrackingInfo(
+            friendSpeedKmh = 60.0,
+            speedDifferenceKmh = 12.0,
+            travelSeconds = null,
+            routeDistanceMeters = null,
+            isLocationStale = false,
+            isPredictive = true,
+            interceptionEstimate = RoadInterceptionEstimate.Intercept(
+                seconds = 240.0,
+                distanceMeters = 4800.0,
+                point = RoadPoint(0.0, 0.0),
+            ),
+        )
+    )
+}
+
+@Preview(name = "Arriving later • dark", widthDp = 248, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun CarTrackingLateArrivalPreview() {
+    TrackingPreviewSurface(
+        CarTrackingInfo(
+            friendSpeedKmh = 72.0,
+            speedDifferenceKmh = -12.0,
+            travelSeconds = null,
+            routeDistanceMeters = null,
+            isLocationStale = false,
+            isPredictive = true,
+            interceptionEstimate = RoadInterceptionEstimate.ArriveLater(
+                arrivalSeconds = 420.0,
+                secondsAfterDriver = 90.0,
+                distanceMeters = 7000.0,
+                point = RoadPoint(0.0, 0.0),
+            ),
+        )
+    )
+}
+
+@Preview(name = "Matching speeds", widthDp = 248)
+@Composable
+private fun CarTrackingSameSpeedPreview() {
+    TrackingPreviewSurface(
+        CarTrackingInfo(
+            friendSpeedKmh = 50.0,
+            speedDifferenceKmh = -0.2,
+            travelSeconds = 180.0,
+            routeDistanceMeters = 2500.0,
+            isLocationStale = false,
+        )
+    )
+}
+
+@Preview(name = "Route unavailable", widthDp = 248)
+@Composable
+private fun CarTrackingUnavailablePreview() {
+    TrackingPreviewSurface(
+        CarTrackingInfo(
+            friendSpeedKmh = null,
+            speedDifferenceKmh = null,
+            travelSeconds = null,
+            routeDistanceMeters = null,
+            isLocationStale = false,
+        )
+    )
+}
+
+@Preview(name = "Stale location", widthDp = 248)
+@Composable
+private fun CarTrackingStalePreview() {
+    TrackingPreviewSurface(
+        CarTrackingInfo(
+            friendSpeedKmh = null,
+            speedDifferenceKmh = null,
+            travelSeconds = null,
+            routeDistanceMeters = null,
+            isLocationStale = true,
+        )
+    )
 }
