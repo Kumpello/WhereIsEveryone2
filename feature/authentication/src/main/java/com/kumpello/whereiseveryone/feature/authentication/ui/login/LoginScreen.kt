@@ -55,7 +55,7 @@ fun LoginScreen(
                     context, R.string.remember_password_error, Toast.LENGTH_LONG
                 ).show()
 
-                is LoginViewModel.Action.MakeToast -> Toast.makeText(context, action.string, Toast.LENGTH_SHORT)
+                is LoginViewModel.Action.MakeToast -> Toast.makeText(context, action.messageRes, Toast.LENGTH_SHORT)
                     .show()
 
                 LoginViewModel.Action.NavigateMain -> {

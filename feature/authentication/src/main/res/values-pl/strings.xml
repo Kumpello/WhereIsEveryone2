@@ -1,0 +1,26 @@
+<resources>
+    <string name="login_title">Zaloguj się</string>
+    <string name="signup_title">Załóż konto</string>
+    <string name="username_label">Nazwa użytkownika</string>
+    <string name="password_label">Hasło</string>
+    <string name="login_failed">Nie udało się zalogować.</string>
+    <string name="login_server_unreachable">Nie można połączyć się z serwerem.</string>
+    <string name="signup_failed">Nie udało się założyć konta.</string>
+    <string name="remember_password">Zapamiętaj hasło</string>
+    <string name="remember_password_error">Nie udało się odczytać ani zaktualizować danych logowania zapisanych na tym urządzeniu.</string>
+    <string name="login_here">Zaloguj się</string>
+    <string name="signup_here">Załóż konto</string>
+    <string name="condition_cd">Warunek</string>
+    <string name="status_icon_cd">Ikona statusu</string>
+    <string name="text_color_label">Kolor tekstu</string>
+    <string name="splash_screen_cd">Ekran powitalny</string>
+    <string name="minimum_8_characters">Co najmniej 8 znaków</string>
+    <string name="minimum_1_special_character">Co najmniej 1 znak specjalny</string>
+    <string name="minimum_1_capitalized_letter">Co najmniej 1 wielka litera</string>
+    <string name="no_whitespaces">Bez spacji i innych białych znaków</string>
+    <string name="login_subtitle">Sprawdzaj, gdzie są Twoi znajomi.</string>
+    <string name="signup_subtitle">Załóż konto, by być w kontakcie ze znajomymi.</string>
+    <string name="password_requirements">Wymagania dotyczące hasła</string>
+    <string name="requirement_met">Spełnione</string>
+    <string name="requirement_not_met">Jeszcze niespełnione</string>
+</resources>

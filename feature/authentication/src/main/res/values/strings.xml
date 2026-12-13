@@ -3,6 +3,9 @@
     <string name="signup_title">Sign up</string>
     <string name="username_label">Username</string>
     <string name="password_label">Password</string>
+    <string name="login_failed">Login failed!</string>
+    <string name="login_server_unreachable">Server unreachable</string>
+    <string name="signup_failed">Sign-up failed!</string>
     <string name="remember_password">Remember password</string>
     <string name="remember_password_error">Couldn’t access or update saved credentials on this device.</string>
     <string name="login_here">Log in here</string>

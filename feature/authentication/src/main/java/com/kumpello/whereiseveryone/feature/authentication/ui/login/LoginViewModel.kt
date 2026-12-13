@@ -1,14 +1,16 @@
 package com.kumpello.whereiseveryone.feature.authentication.ui.login
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.viewModelScope
-import com.kumpello.whereiseveryone.data.model.RememberedCredentials
-import com.kumpello.whereiseveryone.data.repository.preferences.RememberedCredentialsRepository
-import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.ValidateLoginInputUseCase
-import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.LoginUseCase
-import com.kumpello.whereiseveryone.core.presentation.ScreenState
 import com.kumpello.whereiseveryone.core.presentation.AsyncState
 import com.kumpello.whereiseveryone.core.presentation.BaseViewModel
+import com.kumpello.whereiseveryone.core.presentation.ScreenState
+import com.kumpello.whereiseveryone.data.model.RememberedCredentials
+import com.kumpello.whereiseveryone.data.repository.preferences.RememberedCredentialsRepository
+import com.kumpello.whereiseveryone.feature.authentication.R
+import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.LoginUseCase
+import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.ValidateLoginInputUseCase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -39,7 +41,7 @@ class LoginViewModel(
     override fun handleGlobalError(e: Exception) {
         if (e is java.io.IOException) {
             Timber.tag(TAG).w(e, "Login failed due to network error")
-            trigger(Event.OnLoginResult(false, e, "Server unreachable"))
+            trigger(Event.OnLoginResult(false, e))
         } else {
             Timber.tag(TAG).e(e, "Unexpected login failure")
         }
@@ -76,10 +78,10 @@ class LoginViewModel(
                 } else {
                     Timber.tag(TAG).d("Login failed")
 
-                    val toastMessage = if (event.message.isNotEmpty()) {
-                        event.message
+                    val toastMessage = if (event.error is java.io.IOException) {
+                        R.string.login_server_unreachable
                     } else {
-                        "Login failed!"
+                        R.string.login_failed
                     }
 
                     state.copy(loginState = AsyncState.Error(event.error))
@@ -168,7 +170,7 @@ class LoginViewModel(
 
     sealed class Action {
         data object CredentialsError : Action()
-        data class MakeToast(val string: String) : Action()
+        data class MakeToast(@StringRes val messageRes: Int) : Action()
         data object NavigateMain : Action()
         data object NavigateSignUp : Action()
     }
@@ -188,7 +190,6 @@ class LoginViewModel(
         data class OnLoginResult(
             val success: Boolean,
             val error: Throwable? = null,
-            val message: String = "",
             val credentialsSaveFailed: Boolean = false
         ) : Event()
     }

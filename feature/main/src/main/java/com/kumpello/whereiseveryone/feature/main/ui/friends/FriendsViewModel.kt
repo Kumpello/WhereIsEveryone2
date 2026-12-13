@@ -136,7 +136,7 @@ class FriendsViewModel(
 
             is Event.DeleteFriend -> {
                 Timber.tag(TAG).d("Deleting friend")
-                state.copy(actionState = AsyncState.Loading(message = "Deleting friend..."))
+                state.copy(actionState = AsyncState.Loading(messageId = R.string.deleting_friend))
                     .toResult(SideEffect.AsyncWork {
                         when (removeFriendUseCase.execute(event.nick)) {
                             CodeResponse.SuccessNoContent -> {
@@ -152,7 +152,7 @@ class FriendsViewModel(
 
             is Event.AcceptFriend -> {
                 Timber.tag(TAG).d("Accepting friend")
-                state.copy(actionState = AsyncState.Loading(message = "Accepting request..."))
+                state.copy(actionState = AsyncState.Loading(messageId = R.string.accepting_request))
                     .toResult(SideEffect.AsyncWork {
                         when (val response = acceptFriendUseCase.execute(event.nick)) {
                             CodeResponse.SuccessNoContent -> {
@@ -171,7 +171,7 @@ class FriendsViewModel(
 
             is Event.RejectFriend -> {
                 Timber.tag(TAG).d("Rejecting friend")
-                state.copy(actionState = AsyncState.Loading(message = "Rejecting request..."))
+                state.copy(actionState = AsyncState.Loading(messageId = R.string.rejecting_request))
                     .toResult(SideEffect.AsyncWork {
                         when (val response = rejectFriendUseCase.execute(event.nick)) {
                             CodeResponse.SuccessNoContent -> {
@@ -192,29 +192,19 @@ class FriendsViewModel(
 
             is Event.ToggleSharing -> {
                 val isPaused = state.pausedFriends.contains(event.nick)
-                val (useCase, loadingMsg, successMsg, errorMsg) = if (isPaused) {
-                    listOf(
-                        resumeSharingUseCase::execute,
-                        "Resuming sharing...",
-                        R.string.sharing_resumed_successfully,
-                        R.string.error_resuming_sharing
-                    )
-                } else {
-                    listOf(
-                        stopSharingUseCase::execute,
-                        "Stopping sharing...",
-                        R.string.sharing_stopped_successfully,
-                        R.string.error_stopping_sharing
-                    )
-                }
-                
-                state.copy(actionState = AsyncState.Loading(message = loadingMsg as String))
+                val loadingId = if (isPaused) R.string.resuming_sharing else R.string.stopping_sharing
+                state.copy(actionState = AsyncState.Loading(messageId = loadingId))
                     .toResult(SideEffect.AsyncWork {
-                        val response = (useCase as suspend (String) -> CodeResponse).invoke(event.nick)
+                        val response = if (isPaused) resumeSharingUseCase.execute(event.nick)
+                        else stopSharingUseCase.execute(event.nick)
                         if (response is CodeResponse.SuccessNoContent) {
-                            Event.OnActionSuccess(successMsg as Int)
+                            Event.OnActionSuccess(
+                                if (isPaused) R.string.sharing_resumed_successfully else R.string.sharing_stopped_successfully
+                            )
                         } else {
-                            Event.OnError(errorMsg as Int)
+                            Event.OnError(
+                                if (isPaused) R.string.error_resuming_sharing else R.string.error_stopping_sharing
+                            )
                         }
                     })
             }

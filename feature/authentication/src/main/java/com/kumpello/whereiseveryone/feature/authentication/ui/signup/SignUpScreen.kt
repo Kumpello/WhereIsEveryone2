@@ -71,7 +71,7 @@ fun SignUpScreen(
                     context, R.string.remember_password_error, Toast.LENGTH_LONG
                 ).show()
 
-                is SignUpViewModel.Action.MakeToast -> Toast.makeText(context, action.string, Toast.LENGTH_SHORT)
+                is SignUpViewModel.Action.MakeToast -> Toast.makeText(context, action.messageRes, Toast.LENGTH_SHORT)
                     .show()
 
                 SignUpViewModel.Action.NavigateMain -> {

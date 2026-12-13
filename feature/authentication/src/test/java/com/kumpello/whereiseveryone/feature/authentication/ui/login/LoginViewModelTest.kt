@@ -1,16 +1,17 @@
 package com.kumpello.whereiseveryone.feature.authentication.ui.login
 
 import app.cash.turbine.test
-import com.kumpello.whereiseveryone.data.repository.preferences.RememberedCredentialsRepository
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.flowOf
-import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.ValidateLoginInputUseCase
-import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.LoginUseCase
 import com.kumpello.whereiseveryone.core.presentation.AsyncState
 import com.kumpello.whereiseveryone.core.testing.MainDispatcherRule
+import com.kumpello.whereiseveryone.data.repository.preferences.RememberedCredentialsRepository
+import com.kumpello.whereiseveryone.feature.authentication.R
+import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.LoginUseCase
+import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.ValidateLoginInputUseCase
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -87,6 +88,22 @@ class LoginViewModelTest {
     }
 
     @Test
+    fun `network errors show the server unreachable message`() = runTest {
+        coEvery { loginUseCase.execute(any(), any()) } throws java.io.IOException()
+        setupViewModel()
+
+        viewModel.action.test {
+            viewModel.state.filter { it.credentialsReady }.test {
+                awaitItem()
+                viewModel.trigger(LoginViewModel.Event.OnLoginClick)
+                assertTrue(awaitItem().loginState is AsyncState.Loading)
+                assertTrue(awaitItem().loginState is AsyncState.Error)
+            }
+            assertEquals(LoginViewModel.Action.MakeToast(R.string.login_server_unreachable), awaitItem())
+        }
+    }
+
+    @Test
     fun `onLoginClick failure updates state and shows toast`() = runTest {
         coEvery { loginUseCase.execute(any(), any()) } returns LoginUseCase.Response.Error
         setupViewModel()
@@ -100,9 +117,7 @@ class LoginViewModelTest {
                 // Error state
                 assertTrue(awaitItem().loginState is AsyncState.Error)
             }
-            val action = awaitItem()
-            assertTrue(action is LoginViewModel.Action.MakeToast)
-            assertEquals("Login failed!", (action as LoginViewModel.Action.MakeToast).string)
+            assertEquals(LoginViewModel.Action.MakeToast(R.string.login_failed), awaitItem())
         }
     }
 }

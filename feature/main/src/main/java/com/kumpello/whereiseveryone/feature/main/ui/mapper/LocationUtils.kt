@@ -6,6 +6,7 @@ import com.kumpello.whereiseveryone.feature.main.ui.model.LastUpdateAge
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.*
 
 object LocationUtils {
@@ -92,9 +93,9 @@ object LocationUtils {
         return formatter.format(javaInstant)
     }
 
-    fun formatSpeed(speed: Float?): String? {
+    fun formatSpeed(speed: Float?, locale: Locale = Locale.getDefault()): String? {
         if (speed == null) return null
         val kmh = speed * 3.6f
-        return String.format(java.util.Locale.US, "%.1f km/h", kmh)
+        return String.format(locale, "%.1f km/h", kmh)
     }
 }

@@ -36,7 +36,7 @@ class AddFriendViewModel(
                 state.copy(
                     addFriendNick = username,
                     pendingLinkedFriend = null,
-                    actionState = AsyncState.Loading(message = "Adding friend...")
+                    actionState = AsyncState.Loading(messageId = R.string.adding_friend)
                 ).toResult(SideEffect.AsyncWork {
                     try {
                         Timber.tag(TAG).d("Executing add-friend request")

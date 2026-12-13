@@ -1,18 +1,19 @@
 package com.kumpello.whereiseveryone.feature.authentication.ui.signup
 
 import app.cash.turbine.test
-import com.kumpello.whereiseveryone.data.repository.preferences.RememberedCredentialsRepository
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.flowOf
-import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.ValidateLoginInputUseCase
-import com.kumpello.whereiseveryone.feature.authentication.domain.model.PasswordValidationState
-import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.SignUpUseCase
-import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.ValidatePasswordUseCase
 import com.kumpello.whereiseveryone.core.presentation.AsyncState
 import com.kumpello.whereiseveryone.core.testing.MainDispatcherRule
+import com.kumpello.whereiseveryone.data.repository.preferences.RememberedCredentialsRepository
+import com.kumpello.whereiseveryone.feature.authentication.R
+import com.kumpello.whereiseveryone.feature.authentication.domain.model.PasswordValidationState
+import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.SignUpUseCase
+import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.ValidateLoginInputUseCase
+import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.ValidatePasswordUseCase
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -99,9 +100,7 @@ class SignUpViewModelTest {
                 // Error state
                 assertTrue(awaitItem().signUpState is AsyncState.Error)
             }
-            val action = awaitItem()
-            assertTrue(action is SignUpViewModel.Action.MakeToast)
-            assertEquals("SignUp failed!", (action as SignUpViewModel.Action.MakeToast).string)
+            assertEquals(SignUpViewModel.Action.MakeToast(R.string.signup_failed), awaitItem())
         }
     }
 }

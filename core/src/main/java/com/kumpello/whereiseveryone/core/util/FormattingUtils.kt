@@ -2,11 +2,11 @@ package com.kumpello.whereiseveryone.core.util
 
 import java.util.Locale
 
-fun formatDistance(distanceInMeters: Double): String {
+fun formatDistance(distanceInMeters: Double, locale: Locale = Locale.getDefault()): String {
     return if (distanceInMeters >= 1000) {
-        String.format(Locale.getDefault(), "%.2f km", distanceInMeters / 1000)
+        String.format(locale, "%.2f km", distanceInMeters / 1000)
     } else {
-        String.format(Locale.getDefault(), "%d m", distanceInMeters.toInt())
+        String.format(locale, "%d m", distanceInMeters.toInt())
     }
 }
 

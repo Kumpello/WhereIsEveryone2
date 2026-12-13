@@ -1,16 +1,18 @@
 package com.kumpello.whereiseveryone.feature.authentication.ui.signup
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.viewModelScope
-import com.kumpello.whereiseveryone.data.model.RememberedCredentials
-import com.kumpello.whereiseveryone.data.repository.preferences.RememberedCredentialsRepository
-import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.ValidateLoginInputUseCase
-import com.kumpello.whereiseveryone.feature.authentication.domain.model.PasswordValidationState
-import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.SignUpUseCase
-import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.ValidatePasswordUseCase
-import com.kumpello.whereiseveryone.core.presentation.ScreenState
 import com.kumpello.whereiseveryone.core.presentation.AsyncState
 import com.kumpello.whereiseveryone.core.presentation.BaseViewModel
+import com.kumpello.whereiseveryone.core.presentation.ScreenState
+import com.kumpello.whereiseveryone.data.model.RememberedCredentials
+import com.kumpello.whereiseveryone.data.repository.preferences.RememberedCredentialsRepository
+import com.kumpello.whereiseveryone.feature.authentication.R
+import com.kumpello.whereiseveryone.feature.authentication.domain.model.PasswordValidationState
+import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.SignUpUseCase
+import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.ValidateLoginInputUseCase
+import com.kumpello.whereiseveryone.feature.authentication.domain.usecase.ValidatePasswordUseCase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -81,7 +83,7 @@ class SignUpViewModel(
                         Timber.tag(TAG).d("Sign-up request rejected")
                     }
                     state.copy(signUpState = AsyncState.Error(event.error))
-                        .toResult(SideEffect.Effect(Action.MakeToast("SignUp failed!")))
+                        .toResult(SideEffect.Effect(Action.MakeToast(R.string.signup_failed)))
                 }
             }
 
@@ -164,7 +166,7 @@ class SignUpViewModel(
 
     sealed class Action {
         data object CredentialsError : Action()
-        data class MakeToast(val string: String) : Action()
+        data class MakeToast(@StringRes val messageRes: Int) : Action()
         data object NavigateMain : Action()
         data object NavigateLogin : Action()
     }

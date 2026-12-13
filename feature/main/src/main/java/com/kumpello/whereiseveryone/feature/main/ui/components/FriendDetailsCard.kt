@@ -115,7 +115,7 @@ private fun FriendLocationDetails(friend: Friend) {
     val lastUpdate = if (location == null) {
         stringResource(R.string.friend_location_unavailable)
     } else {
-        stringResource(R.string.friend_location_update_value, location.lastUpdateTime, location.lastUpdateAge.displayName)
+        stringResource(R.string.friend_location_update_value, location.lastUpdateTime, stringResource(location.lastUpdateAge.displayNameRes))
     }
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
@@ -134,21 +134,21 @@ private fun FriendLocationDetails(friend: Friend) {
             loc.bearing?.let {
                 DetailItem(cell, stringResource(R.string.bearing_label), "$it°")
             }
-            LocationUtils.formatSpeed(loc.speed)?.let {
+            LocationUtils.formatSpeed(loc.speed, locale)?.let {
                 DetailItem(cell, stringResource(R.string.speed_label), it)
             }
             loc.rawAlt?.let {
                 DetailItem(
                     cell,
                     stringResource(R.string.altitude_label),
-                    "${loc.alt.displayName} (${it.toInt()}m)",
+                    "${stringResource(loc.alt.displayNameRes)} (${it.toInt()} m)",
                 )
             }
             loc.rawAccuracy?.let {
                 DetailItem(
                     cell,
                     stringResource(R.string.accuracy_label),
-                    "${loc.accuracy.displayName} (${String.format(locale, "%.2f", it)}m)",
+                    "${stringResource(loc.accuracy.displayNameRes)} (${String.format(locale, "%.2f", it)} m)",
                 )
             }
             if (loc.isCarMode) {

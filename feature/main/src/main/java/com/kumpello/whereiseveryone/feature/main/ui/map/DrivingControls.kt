@@ -107,7 +107,7 @@ internal fun CarTrackingDetails(info: CarTrackingInfo) {
             InterceptionDetails(info.interceptionEstimate)
         } else {
             val duration = info.travelSeconds?.let { formatTravelTime(it) }
-            val distance = info.routeDistanceMeters?.let(::formatDistance)
+            val distance = info.routeDistanceMeters?.let { formatDistance(it, LocalConfiguration.current.locales[0]) }
             Text(
                 text = if (duration == null) stringResource(R.string.road_estimate_unavailable)
                 else stringResource(R.string.drive_to_latest_location_format, listOfNotNull(duration, distance).joinToString(" • ")),
@@ -120,12 +120,13 @@ internal fun CarTrackingDetails(info: CarTrackingInfo) {
 
 @Composable
 private fun InterceptionDetails(estimate: RoadInterceptionEstimate?) {
+    val locale = LocalConfiguration.current.locales[0]
     val text = when (estimate) {
         is RoadInterceptionEstimate.Intercept -> if (estimate.seconds == 0.0) stringResource(R.string.interception_together)
-            else stringResource(R.string.interception_time_format, "${formatTravelTime(estimate.seconds)} • ${formatDistance(estimate.distanceMeters)}")
+            else stringResource(R.string.interception_time_format, "${formatTravelTime(estimate.seconds)} • ${formatDistance(estimate.distanceMeters, locale)}")
         is RoadInterceptionEstimate.ArriveLater -> stringResource(
             R.string.arrival_later_time_format,
-            "${formatTravelTime(estimate.arrivalSeconds)} • ${formatDistance(estimate.distanceMeters)}",
+            "${formatTravelTime(estimate.arrivalSeconds)} • ${formatDistance(estimate.distanceMeters, locale)}",
         )
         RoadInterceptionEstimate.NotReachableAtCurrentSpeed -> stringResource(R.string.interception_not_moving)
         else -> stringResource(R.string.interception_unavailable)

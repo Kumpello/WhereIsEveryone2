@@ -1,12 +1,23 @@
 package com.kumpello.whereiseveryone.feature.main.ui.mapper
 
+import com.kumpello.whereiseveryone.core.util.formatDistance
 import com.kumpello.whereiseveryone.feature.main.ui.model.AccuracyLevel
 import com.kumpello.whereiseveryone.feature.main.ui.model.AltDifference
 import com.kumpello.whereiseveryone.feature.main.ui.model.LastUpdateAge
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LocationUtilsTest {
+
+    @Test
+    fun `distance and speed use the selected language for decimals`() {
+        val polish = Locale.forLanguageTag("pl-PL")
+        assertEquals("7,20 km", formatDistance(7200.0, polish))
+        assertEquals("7.20 km", formatDistance(7200.0, Locale.ENGLISH))
+        assertEquals("36,0 km/h", LocationUtils.formatSpeed(10f, polish))
+        assertEquals("36.0 km/h", LocationUtils.formatSpeed(10f, Locale.ENGLISH))
+    }
 
     @Test
     fun `convertAccuracy returns correct level`() {
