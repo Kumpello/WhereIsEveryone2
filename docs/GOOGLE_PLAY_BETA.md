@@ -113,11 +113,20 @@ when renaming or replacing the workflow. The upper limit is 2,100,000,000.
 A rerun uses the same pair. Start a **new** workflow run to recover from an upload
 that already succeeded or to roll back to an older build.
 
-After a master push, tests and lint must pass before deployment. The release job builds
-both production bundles, saves the matching R8 mappings, and uploads the two bundles
-together in a single completed internal release. Play reads the matching mapping from each AAB.
-Pull requests run the checks. Manual runs publish when `publish` is checked and the
-enable variable is true. Set the enable variable to `false` to stop automatic publishing.
+Every push to `master` and every manual run on `master` builds both signed bundles and
+saves their R8 mappings after tests and lint pass. These builds require the signing
+and Mapbox secrets even when Play publishing is disabled. Pull requests only run checks.
+
+| Event on `master` | Signed artifacts | Upload to internal testing |
+| --- | --- | --- |
+| Push | Yes | When `PLAY_PUBLISH_ENABLED` is `true` |
+| Manual run with `publish` checked | Yes | When `PLAY_PUBLISH_ENABLED` is `true` |
+| Manual run with `publish` unchecked | Yes | No |
+
+Set `PLAY_PUBLISH_ENABLED` under **Actions → Variables**. A secret with the same name
+does not enable publishing. If the variable is unset or false, the run summary
+explains why the upload was skipped. When enabled, both bundles go into one
+completed internal release. Play reads the matching mapping from each AAB.
 
 Inside the serialized release job, a final guard skips uploading if master has
 advanced or a newer master push/manual run exists, including a newer run for the
