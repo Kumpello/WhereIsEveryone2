@@ -108,13 +108,16 @@ layers or modules.
 
 ## Testing and verification
 
-Use the project's Gradle wrapper. After relevant changes, run:
+After relevant changes, run one Gradle build in Android Studio with
+`test lint assembleDebug --continue --max-workers=2`. In a terminal, run the
+equivalent command from the Android repository root.
 
 ```sh
-./gradlew test
-./gradlew lint
-./gradlew assembleDebug
+./gradlew test lint assembleDebug --continue --max-workers=2
 ```
+
+Use the configured Gradle JDK. Diagnose Java failures before overriding
+`JAVA_HOME`. Run any additional checks required by the change separately.
 
 - Fix failures caused by your changes.
 - For Room schema changes, test migration paths with existing rows.
@@ -186,35 +189,45 @@ models. Read the backend's own AGENTS.md before modifying backend code.
 
 ## Routine command approvals
 
-The user preapproves routine local validation within the requested task:
+In Android Studio, prefer IDE search and editing tools for routine source
+work. Group related edits before file analysis. Reuse results for unchanged
+files unless a diagnostic needs verification. Keep the separate Kotlin import
+checks. Use one-time approval for arbitrary scripts that need extra access.
 
-- The project's Gradle wrapper.
-- Go tests, builds, and vet for the backend.
-- `golangci-lint run`, including `/tmp/whereiseveryone-golangci-lint`.
-- Docker image builds/pulls, temporary container runs, inspection, logs, exec, and
-  cleanup of containers owned by the task.
+Use `adb devices -l` in Studio when `adb` resolves to the expected SDK. In
+Codex CLI use `/home/kumpel/Android/Sdk/platform-tools/adb devices -l`.
+Reuse the listing until device state changes. Review device operations and
+SDK changes separately.
 
-Continue without extra conversational confirmation for these operations.
-Persistent command approvals are in `.codex/rules/validation.rules` and apply to
-Codex sessions in this repository independently of the related repository's rules.
-Keep the project trusted and restart Codex after editing rules.
+Run routine checks directly in the relevant repository root. Use the tool's
+output capture for logs. Keep shell wrappers, redirection and inline environment
+setup out of routine commands. Run `git status --short` and `git diff HEAD --check`
+separately from scripts and network calls. When staging is authorized, use
+`git add -- <path>` with explicit task files only.
 
-- Run allowed commands directly, without shell wrappers, output redirection, or
-  leading shell environment assignments, so prefix rules can match.
-- Use the tool's output capture for logs.
-- Run temporary containers with `docker run --rm` (keep --rm first), unique
-  task-specific names, and unused loopback-bound ports.
-- Stop only containers owned by the current task. Preserve existing containers,
-  volumes, and data.
+Prefer sandboxed execution. The local `.codex/rules/validation.rules` applies
+to trusted Codex sessions started in this repository. Restart Codex after rule
+changes. Rules match prefixes, so use only the documented arguments. Review
+extra tasks, scripts, flags or privileged operations separately. Preserve
+sandbox and managed approval requirements. Avoid blanket approvals for shell
+interpreters, Python, arbitrary Go programs or temporary executables.
 
-For local MongoDB integration tests, use the permitted form:
+For backend checks, run `go test -v ./...`, `go build -v ./...` and `go vet ./...`
+from the server root. Use `/usr/local/go/bin/go` if Go is missing from PATH.
+Use a verified, CI-pinned linter in a stable user-owned directory. The local
+rule covers `/home/kumpel/go/bin/golangci-lint run ./...`. If unavailable,
+report the missing check or obtain the pinned tool through an approved install.
+
+Only `docker ps` is preapproved for Docker. Review other Docker commands
+individually, including build, pull, run, exec, inspect, logs and stop. For
+temporary tests, use `--rm`, a unique task name and unused loopback ports.
+Verify ownership before cleanup. Preserve unrelated containers, volumes and
+data. Confirm that port 27028 belongs to this task's isolated MongoDB replica
+set before running integration tests.
 
 ```sh
 env 'MONGO_TEST_URI=mongodb://127.0.0.1:27028/?replicaSet=rs0&directConnection=true' go test -race ./...
 ```
-
-Use the required outside-sandbox execution request when needed. These approvals
-do not override sandbox restrictions or managed approval requirements.
 
 ## Completion
 Summarize:
