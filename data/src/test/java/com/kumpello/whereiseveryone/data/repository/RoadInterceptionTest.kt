@@ -1,6 +1,6 @@
 package com.kumpello.whereiseveryone.data.repository
 
-import com.kumpello.whereiseveryone.data.model.LocationData
+import com.kumpello.whereiseveryone.core.model.LocationData
 import com.kumpello.whereiseveryone.data.network.api.DrivingLeg
 import com.kumpello.whereiseveryone.data.network.api.DrivingRoute
 import com.kumpello.whereiseveryone.data.network.api.DrivingRouteResponse
@@ -13,6 +13,8 @@ import com.squareup.moshi.Moshi
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import java.io.IOException
+import kotlin.math.abs
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -23,8 +25,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 import retrofit2.Response
-import java.io.IOException
-import kotlin.math.abs
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class RoadInterceptionTest {

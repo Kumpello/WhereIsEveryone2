@@ -12,43 +12,34 @@ All prefixes start with `com.kumpello.whereiseveryone`.
 | Module | Package layout |
 | --- | --- |
 | `:app` | `app` for startup, `app.logging` for release logging, and the existing Android activity packages. |
-| `:core` | `core.presentation`, `core.ui.components`, `core.ui.theme`, `core.ui.util`, `core.util`, and `core.testing` test fixtures. |
-| `:data` | `data.repository`, `data.repository.preferences`, `data.model`, `data.network.api`, `data.network.model`, `data.network.interceptor`, `data.local.database`, `data.local.preferences`, `data.device`, `data.session`, `data.logging`, and `data.di`. |
+| `:core:common` | `core.model`, `core.util`, `core.navigation`. |
+| `:core:ui` | `core.presentation`, `core.ui.{components,mapper,model,theme,util}`. |
+| `:core:testing` | `core.testing` for local test helpers. |
+| `:data` | `data.sharing`, `data.repository`, `data.repository.preferences`, `data.model`, `data.network.api`, `data.network.model`, `data.network.interceptor`, `data.local.database`, `data.local.preferences`, `data.device`, `data.session`, `data.logging`, and `data.di`. |
 | `:feature:authentication` | `feature.authentication.ui.{login,signup,splash,components}`, `domain.{usecase,model}`, `navigation`, and `di`. |
-| `:feature:main` | `feature.main.ui.{map,friends,settings,components,model,mapper,permissions}`, `domain.{usecase,manager}`, `location`, `sharing.nfc`, `navigation`, and `di`. |
+| `:feature:map` | `feature.map.{ui,domain,permissions,location,di}`. |
+| `:feature:friends` | `feature.friends.{ui,domain,nfc,di}`. |
+| `:feature:settings` | `feature.settings.{ui,domain,di}`. |
+| `:location` | `location` and `location.{di,navigation,notifications,proximity,upload}`. |
 
-Kotlin file paths mirror their package declarations. Tests mirror the package of
-the class or responsibility they exercise. Source packages contain actual files;
-empty package directories are removed.
+## Ownership
 
-## Audit and changes
+The application assembles Koin modules and navigation. It supplies the notification
+intent factory and the friend display mapper shared by map and friends. Each feature
+registers its own ViewModels. Shared stop, resume and paused-list operations live
+with the sharing repository in data.
 
-The existing five-module dependency graph, immutable UI state, lifecycle-aware
-collection, suspend operations, and repository-based networking already fit the
-recommended approach. Koin stays as the project's dependency injection framework.
+`FriendsStateRepository` owns polling and Room caching. Both sources produce
+`FriendLocalData` for callers. The network repository handles wire fields and page
+validation. Data also translates point-limit conflicts into a typed error and
+saves sessions for both login and account creation. Credentials, Room entities,
+network clients and DTOs stay inside data.
 
-The old layout mixed responsibilities: APIs and repository implementations were
-under `domain`, data models were filed under feature packages, and ViewModels lived
-outside `ui`. The packages now follow their module and layer. Display models and
-formatting mappers belong to UI rather than the domain layer.
-
-Data ownership issues were fixed along with the packages:
-
-- Friends polling and Room caching moved from a feature manager to
-  `data.repository.FriendsStateRepository`. Its existing polling, cache, retry,
-  cancellation, and lifecycle behavior are preserved; it calls the network
-  repository directly instead of depending on a feature use case.
-- Credential persistence moved into `data.repository.preferences`.
-- The location service now uses `UserLocationRepository` and the existing immutable
-  `LocationData` model, rather than accessing a Room DAO or entity directly.
-
-Room databases, DAOs, entities, network API interfaces, concrete repository
-implementations, and encrypted storage are internal to data. Features consume
-repository APIs, data models, and the existing session operations. Constructor
-injection remains the default; Android components use the established Koin bindings.
-
-The optional feature use cases remain where they help reuse and testing. This audit
-adds no module, dependency, architectural layer, or replacement framework.
+The foreground service uses `UserLocationRepository` and `LocationData`. Mapbox
+observes the service via a provider owned by the map feature. Only the display
+path uses corrected coordinates. Proximity checks use raw fixes and exclude
+friends whose fixes are at least 30 minutes old. UI age labels can change
+independently.
 
 ## Compatibility
 
@@ -59,8 +50,7 @@ their previous identifiers so route identities remain stable.
 
 Android activities and the location/NFC services keep their existing component
 class names for launcher, ADB, notification, and NFC compatibility. Those few
-packages are intentional exceptions to the library prefix convention; other code
-uses the new module prefixes.
+packages are intentional exceptions to the library prefix convention.
 
 ## References
 

@@ -8,7 +8,24 @@ plugins {
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.google.oss.licenses) apply false
-    alias(libs.plugins.koin.plugins) apply false
+}
+
+subprojects {
+    pluginManager.withPlugin("com.android.library") {
+        extensions.configure<com.android.build.api.dsl.LibraryExtension> {
+            compileSdk {
+                version = release(37) { minorApiLevel = 2 }
+            }
+            defaultConfig {
+                minSdk = 28
+                testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+            }
+            compileOptions {
+                sourceCompatibility = JavaVersion.VERSION_19
+                targetCompatibility = JavaVersion.VERSION_19
+            }
+        }
+    }
 }
 
 // Mapbox's Vulkan preview has no OpenGL fallback; keep it an explicit test build option.

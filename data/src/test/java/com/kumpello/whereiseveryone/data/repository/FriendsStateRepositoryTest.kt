@@ -1,13 +1,17 @@
 package com.kumpello.whereiseveryone.data.repository
 
 import app.cash.turbine.test
+import com.kumpello.whereiseveryone.core.model.FriendLocalData
+import com.kumpello.whereiseveryone.core.model.FriendState
 import com.kumpello.whereiseveryone.data.local.database.FriendDao
 import com.kumpello.whereiseveryone.data.local.database.FriendDatabaseEntity
 import com.kumpello.whereiseveryone.data.model.FriendsResponse
-import com.kumpello.whereiseveryone.data.network.model.FriendData
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import java.io.IOException
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,9 +26,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FriendsStateRepositoryTest {
@@ -36,8 +37,8 @@ class FriendsStateRepositoryTest {
     fun `resolving a request clears it without waiting for another successful refresh`() = runTest {
         val manager = FriendsStateRepository(friendsRepository, friendDao, StandardTestDispatcher(testScheduler))
         coEvery { friendsRepository.getFriends() } returns FriendsResponse.FriendsData(listOf(
-            FriendData("alice", state = "pending_incoming", location = null, friend_since = null),
-            FriendData("bob", state = "pending_incoming", location = null, friend_since = null),
+            FriendLocalData("alice", "", FriendState.PENDING_INCOMING, null, null),
+            FriendLocalData("bob", "", FriendState.PENDING_INCOMING, null, null),
         ))
         try {
             manager.refresh()
@@ -58,15 +59,15 @@ class FriendsStateRepositoryTest {
         val manager = FriendsStateRepository(friendsRepository, friendDao, StandardTestDispatcher(testScheduler))
         coEvery { friendsRepository.getFriends() } returnsMany listOf(
             FriendsResponse.FriendsData(listOf(
-                FriendData("alice", state = "pending_incoming", location = null, friend_since = null),
-                FriendData("alice", state = "pending_incoming", location = null, friend_since = null),
-                FriendData("outgoing", state = "pending_outgoing", location = null, friend_since = null),
-                FriendData("accepted", state = "accepted", location = null, friend_since = null),
+                FriendLocalData("alice", "", FriendState.PENDING_INCOMING, null, null),
+                FriendLocalData("alice", "", FriendState.PENDING_INCOMING, null, null),
+                FriendLocalData("outgoing", "", FriendState.PENDING_OUTGOING, null, null),
+                FriendLocalData("accepted", "", FriendState.ACCEPTED, null, null),
             )),
             FriendsResponse.ErrorData(503, "Unavailable", "Unavailable"),
             FriendsResponse.FriendsData(listOf(
-                FriendData("alice", state = "accepted", location = null, friend_since = null),
-                FriendData("bob", state = "pending_incoming", location = null, friend_since = null),
+                FriendLocalData("alice", "", FriendState.ACCEPTED, null, null),
+                FriendLocalData("bob", "", FriendState.PENDING_INCOMING, null, null),
             )),
             FriendsResponse.FriendsData(emptyList()),
         )
@@ -89,7 +90,7 @@ class FriendsStateRepositoryTest {
         val manager = FriendsStateRepository(friendsRepository, friendDao, StandardTestDispatcher(testScheduler))
         val delayedResponse = CompletableDeferred<FriendsResponse>()
         val incoming = FriendsResponse.FriendsData(listOf(
-            FriendData("alice", state = "pending_incoming", location = null, friend_since = null)
+            FriendLocalData("alice", "", FriendState.PENDING_INCOMING, null, null)
         ))
         coEvery { friendsRepository.getFriends() } returns incoming
         manager.refresh()

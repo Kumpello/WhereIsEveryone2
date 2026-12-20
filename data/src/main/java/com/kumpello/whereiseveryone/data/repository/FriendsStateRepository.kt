@@ -1,10 +1,11 @@
 package com.kumpello.whereiseveryone.data.repository
 
+import com.kumpello.whereiseveryone.core.model.FriendState
 import com.kumpello.whereiseveryone.data.local.database.FriendDao
 import com.kumpello.whereiseveryone.data.local.database.toDatabaseEntity
 import com.kumpello.whereiseveryone.data.local.database.toDomain
 import com.kumpello.whereiseveryone.data.model.FriendsResponse
-import com.kumpello.whereiseveryone.data.model.FriendState
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -35,7 +36,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import kotlin.time.Duration.Companion.milliseconds
 
 class FriendsStateRepository internal constructor(
     private val friendsRepository: FriendsRepository,
@@ -102,7 +102,7 @@ class FriendsStateRepository internal constructor(
             currentCoroutineContext().ensureActive()
             if (response is FriendsResponse.FriendsData) {
                 val pendingRequests = response.positions.asSequence()
-                    .filter { it.state == FriendState.PENDING_INCOMING.state }
+                    .filter { it.state == FriendState.PENDING_INCOMING }
                     .map { it.username }
                     .distinct()
                     .sorted()

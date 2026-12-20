@@ -1,8 +1,8 @@
 package com.kumpello.whereiseveryone.data.repository
 
+import com.kumpello.whereiseveryone.core.model.LocationData
 import com.kumpello.whereiseveryone.data.local.database.UserLocationDao
 import com.kumpello.whereiseveryone.data.local.database.UserLocationEntity
-import com.kumpello.whereiseveryone.data.model.LocationData
 
 class UserLocationRepository internal constructor(private val dao: UserLocationDao) {
     suspend fun getLastLocation(): LocationData? = dao.getUserLocation()?.let {

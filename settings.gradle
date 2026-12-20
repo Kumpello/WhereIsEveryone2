@@ -27,4 +27,6 @@ dependencyResolutionManagement {
 }
 rootProject.name = "WhereIsEveryone"
 include ':app'
-include ':core', ':data', ':feature:authentication', ':feature:main'
+include ':core:common', ':core:ui', ':core:testing'
+include ':data', ':location'
+include ':feature:authentication', ':feature:map', ':feature:friends', ':feature:settings'

@@ -1,10 +1,11 @@
 package com.kumpello.whereiseveryone.data.session
 
 import app.cash.turbine.test
+import com.kumpello.whereiseveryone.core.model.FriendLocalData
+import com.kumpello.whereiseveryone.core.model.FriendState
 import com.kumpello.whereiseveryone.data.local.database.AppDatabase
 import com.kumpello.whereiseveryone.data.local.database.FriendDao
 import com.kumpello.whereiseveryone.data.model.FriendsResponse
-import com.kumpello.whereiseveryone.data.network.model.FriendData
 import com.kumpello.whereiseveryone.data.repository.FriendsRepository
 import com.kumpello.whereiseveryone.data.repository.FriendsStateRepository
 import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesKey
@@ -67,7 +68,7 @@ class LogoutUseCaseTest {
         var writeFinished = false
         coEvery { friendDao.getFriends() } returns emptyList()
         coEvery { friendsRepository.getFriends() } returns FriendsResponse.FriendsData(listOf(
-            FriendData("friend", state = "accepted", location = null, friend_since = null),
+            FriendLocalData("friend", "", FriendState.ACCEPTED, null, null),
         ))
         coEvery { friendDao.insertFriends(any()) } coAnswers {
             withContext(NonCancellable) {

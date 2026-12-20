@@ -4,7 +4,7 @@ import com.squareup.moshi.JsonClass
 import com.squareup.moshi.Json
 
 @JsonClass(generateAdapter = true)
-data class UserInfo(
+internal data class UserInfo(
     val latitude: Double,
     val longitude: Double,
     val bearing: Float?,

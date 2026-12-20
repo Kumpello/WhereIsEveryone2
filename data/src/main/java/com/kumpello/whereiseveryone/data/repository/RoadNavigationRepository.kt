@@ -1,9 +1,9 @@
 package com.kumpello.whereiseveryone.data.repository
 
-import com.kumpello.whereiseveryone.data.model.LocationData
+import com.kumpello.whereiseveryone.core.model.LocationData
 import com.kumpello.whereiseveryone.data.network.api.MapboxRoadsApi
-import java.io.IOException
 import com.squareup.moshi.JsonDataException
+import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

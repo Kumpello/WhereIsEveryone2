@@ -3,27 +3,30 @@ package com.kumpello.whereiseveryone.app
 import android.app.Application
 import android.content.Intent
 import com.kumpello.whereiseveryone.BuildConfig
-import com.kumpello.whereiseveryone.feature.authentication.di.authenticationModule
+import com.kumpello.whereiseveryone.app.logging.ProductionCrashHandler
+import com.kumpello.whereiseveryone.app.logging.ProductionTree
+import com.kumpello.whereiseveryone.core.ui.mapper.MapFriendUseCase
 import com.kumpello.whereiseveryone.data.device.BatteryTelemetryMonitor
 import com.kumpello.whereiseveryone.data.di.commonModule
 import com.kumpello.whereiseveryone.data.di.diagnosticsModule
+import com.kumpello.whereiseveryone.data.di.networkModule
 import com.kumpello.whereiseveryone.data.diagnostics.CrashReportStore
 import com.kumpello.whereiseveryone.data.diagnostics.DiagnosticsReporter
 import com.kumpello.whereiseveryone.data.diagnostics.PreviousProcessExitReporter
-import com.kumpello.whereiseveryone.feature.main.di.mainModule
+import com.kumpello.whereiseveryone.feature.authentication.di.authenticationModule
+import com.kumpello.whereiseveryone.feature.friends.di.friendsModule
+import com.kumpello.whereiseveryone.feature.map.di.mapModule
+import com.kumpello.whereiseveryone.feature.settings.di.settingsModule
+import com.kumpello.whereiseveryone.location.di.locationModule
+import com.kumpello.whereiseveryone.location.navigation.MainActivityIntentFactory
 import com.kumpello.whereiseveryone.main.MainActivity
-import com.kumpello.whereiseveryone.feature.main.navigation.MainActivityIntentFactory
-import com.kumpello.whereiseveryone.data.di.networkModule
-import com.kumpello.whereiseveryone.app.logging.ProductionCrashHandler
-import com.kumpello.whereiseveryone.app.logging.ProductionTree
+import java.io.File
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.GlobalContext.startKoin
 import org.koin.core.logger.Level
 import org.koin.dsl.module
 import timber.log.Timber
-import java.io.File
-
 
 class WhereIsEveryoneApplication : Application() {
     @Volatile private var diagnosticsReporter: DiagnosticsReporter? = null
@@ -49,10 +52,14 @@ class WhereIsEveryoneApplication : Application() {
             modules(
                 commonModule,
                 diagnosticsModule(BuildConfig.VERSION_NAME, enabled = !BuildConfig.DEBUG, crashStore = crashStore),
-                mainModule,
+                locationModule,
+                mapModule,
+                friendsModule,
+                settingsModule,
                 authenticationModule,
                 networkModule(BuildConfig.BASE_URL),
                 module {
+                    single { MapFriendUseCase() }
                     single<MainActivityIntentFactory> {
                         MainActivityIntentFactory { context -> Intent(context, MainActivity::class.java) }
                     }

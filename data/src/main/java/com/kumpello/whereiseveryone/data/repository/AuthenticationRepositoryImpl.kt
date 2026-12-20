@@ -1,11 +1,12 @@
 package com.kumpello.whereiseveryone.data.repository
 
+import com.kumpello.whereiseveryone.data.logging.httpFailure
+import com.kumpello.whereiseveryone.data.model.AuthResponse
+import com.kumpello.whereiseveryone.data.network.api.AuthApi
 import com.kumpello.whereiseveryone.data.network.model.LogInRequest
 import com.kumpello.whereiseveryone.data.network.model.RefreshRequest
 import com.kumpello.whereiseveryone.data.network.model.SignUpRequest
-import com.kumpello.whereiseveryone.data.network.api.AuthApi
-import com.kumpello.whereiseveryone.data.network.model.AuthResponse
-import com.kumpello.whereiseveryone.data.logging.httpFailure
+import java.io.IOException
 import timber.log.Timber
 
 internal class AuthenticationRepositoryImpl(
@@ -18,7 +19,8 @@ internal class AuthenticationRepositoryImpl(
         return when {
             authResponse.isSuccessful -> {
                 Timber.tag(TAG).d("SignUp successful")
-                authResponse.body()!!
+                authResponse.body()?.let { AuthResponse.AuthData(it.id, it.refreshToken, it.token) }
+                    ?: throw IOException("Missing authentication response")
             }
 
             else -> {
@@ -38,7 +40,8 @@ internal class AuthenticationRepositoryImpl(
         return when {
             authResponse.isSuccessful -> {
                 Timber.tag(TAG).d("Login successful")
-                authResponse.body()!!
+                authResponse.body()?.let { AuthResponse.AuthData(it.id, it.refreshToken, it.token) }
+                    ?: throw IOException("Missing authentication response")
             }
 
             else -> {
@@ -58,7 +61,8 @@ internal class AuthenticationRepositoryImpl(
         return when {
             authResponse.isSuccessful -> {
                 Timber.tag(TAG).d("Token refresh successful")
-                authResponse.body()!!
+                authResponse.body()?.let { AuthResponse.AuthData(it.id, it.refreshToken, it.token) }
+                    ?: throw IOException("Missing authentication response")
             }
 
             else -> {

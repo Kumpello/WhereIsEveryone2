@@ -1,62 +1,60 @@
 # Module boundaries
 
-The application uses five Gradle modules. The existing ViewModels, StateFlow,
-repositories, use cases, and Koin architecture are preserved. Library packages now
-follow their module and layer; see [the package architecture audit](ARCHITECTURE.md).
+The app has ten modules with source code. The Gradle projects `:core` and
+`:feature` group the libraries below them. They contain no code.
 
 | Module | Responsibility |
 | --- | --- |
-| `:app` | Application startup, activities, navigation between features, server URL, app version, flavors, signing, and ADB run tasks. |
-| `:core` | Compose design system, shared UI, BaseViewModel, async/screen state, formatting and deep-link utilities. |
-| `:data` | Repository APIs, friends polling/cache, credential and location persistence, internal network/Room sources, device ID, session operations, and their Koin bindings. |
-| `:feature:authentication` | Splash, login, sign-up, credential remembrance, validation, and authentication ViewModels. |
-| `:feature:main` | Map, friends, settings, location service, proximity notifications, NFC, and their ViewModels/use cases. |
+| `:app` | Activities, cross-feature navigation, Koin assembly, app variants, signing, and ADB tasks. |
+| `:core:common` | Shared immutable models, coordinates, formatting, deep links and serialized route types. |
+| `:core:ui` | Compose design system, screen state, BaseViewModel, friend display models and reusable UI. |
+| `:core:testing` | Shared coroutine dispatcher rule for local tests. |
+| `:data` | Network and Room adapters, repositories, friends polling, persisted sessions and sharing operations. |
+| `:location` | Foreground service, acquisition, upload scheduling, motion, proximity and notifications. |
+| `:feature:authentication` | Splash, login, sign-up, validation and remembered credentials. |
+| `:feature:map` | Mapbox integration, driving controls, location permission UI, status and points of interest. |
+| `:feature:friends` | Friend management, invitation links, QR codes and NFC sharing. |
+| `:feature:settings` | Preferences, account actions and the open-source licenses screen. |
 
 ```mermaid
 flowchart TD
     app[":app"] --> auth[":feature:authentication"]
-    app --> main[":feature:main"]
-    app --> core[":core"]
+    app --> map[":feature:map"]
+    app --> friends[":feature:friends"]
+    app --> settings[":feature:settings"]
+    app --> location[":location"]
     app --> data[":data"]
-    auth --> core
-    auth --> data
-    main --> core
-    main --> data
+    app --> ui[":core:ui"]
+    app --> common[":core:common"]
+    map & friends & settings --> location
+    map & friends & settings & auth --> ui
+    map & friends & settings & auth --> data
+    map & friends & settings --> common
+    location --> data
+    location & data & ui --> common
 ```
 
 ## Rules for future changes
 
-- Features depend on core and data, never on each other or app.
-- Core and data are independent. Data does not depend on Compose or presentation.
-- App-specific navigation is passed as callbacks. The location service receives a
-  `MainActivityIntentFactory` from app for its notification intents.
+- Features never depend on one another or on the application. The app owns the
+  navigation host and supplies the main activity intent factory for notifications.
+- Only the map feature uses the Mapbox SDK. The foreground service publishes raw
+  fixes and a separate display correction. The map applies eligible corrections
+  when rendering. Proximity, storage and uploads keep using acquired locations.
+- Core has no dependency on data or features. Data and location have no Compose
+  dependency. Keep wire formats, Retrofit responses and Room entities inside data.
 - The app passes `BuildConfig.BASE_URL` to `networkModule(baseUrl)` and its version
-  name to the settings screen. Libraries have no product flavors or app BuildConfig.
-- Resources live with their feature; shared branding and UI resources live in core.
-  Non-transitive R classes remain enabled. Use an explicit core R alias when needed.
-- Prefer `implementation` dependencies. Use `api` only for types exposed in public
-  signatures, such as Compose UI types, Flow, Retrofit responses, and RoomDatabase.
-- Keep data sources and implementation details internal. Features access storage
-  through repositories; navigation route types and immutable models form small
-  public module boundaries.
-
-Map, friends, and settings stay together because they share location state and
-services. Networking and storage stay together because they serve the same app
-data. Add another module when a concrete ownership, reuse, or dependency boundary
-justifies it. This split introduces no extra architecture layer or external library.
+  name to settings. Libraries share the Android library defaults in the root build.
+- Resources live with the module using them. Shared labels go in core UI or,
+  when also used in notifications, core common. Keep English and Polish together.
+- Use `implementation` for internal dependencies and declare what each consumer
+  uses. Test helpers are available via `testImplementation(project(":core:testing"))`.
+- Keep unit tests beside the code they exercise. Device tests live in data, map,
+  friends and app. See [the architecture guide](ARCHITECTURE.md) for package names.
 
 ## Tests and builds
 
-Tests live beside the module they exercise. Core's test fixtures expose the existing
-`MainDispatcherRule` to the other modules without another test utility module.
-Instrumented Room tests live in data; Compose friends tests live in feature main.
-App keeps its application context and production logging tests.
-
-Run `./gradlew test lint assembleDebug` from the root. Tests include all modules and
-all three debug app flavors; app retains all six flavor/build type combinations.
+Run `./gradlew test lint assembleDebug` from the root. The app retains all three
+debug flavors and all six flavor and build type combinations.
 Existing ADB profiles still use the app's `run<Variant>` tasks. Use `:app:assembleProductionRelease` and
 `:app:assembleProductionPremiumRelease` to check signed, optimized production APKs.
-
-The split follows the
-[Android modularization guidance](https://developer.android.com/topic/modularization/patterns)
-while keeping the number of modules proportional to the size of this app.

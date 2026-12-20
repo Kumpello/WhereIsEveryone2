@@ -1,8 +1,8 @@
 package com.kumpello.whereiseveryone.data.repository
 
 import com.kumpello.whereiseveryone.data.model.CodeResponse
+import com.kumpello.whereiseveryone.data.model.SharingResponse
 import com.kumpello.whereiseveryone.data.network.api.SharingApi
-import com.kumpello.whereiseveryone.data.network.model.SharingResponse
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest

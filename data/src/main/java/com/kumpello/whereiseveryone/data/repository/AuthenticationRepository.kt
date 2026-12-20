@@ -1,6 +1,6 @@
 package com.kumpello.whereiseveryone.data.repository
 
-import com.kumpello.whereiseveryone.data.network.model.AuthResponse
+import com.kumpello.whereiseveryone.data.model.AuthResponse
 
 sealed interface AuthenticationRepository {
     suspend fun signUp(username: String, password: String, deviceToken: String?): AuthResponse

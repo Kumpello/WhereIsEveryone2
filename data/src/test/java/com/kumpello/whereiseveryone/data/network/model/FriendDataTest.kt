@@ -1,11 +1,10 @@
 package com.kumpello.whereiseveryone.data.network.model
 
+import com.kumpello.whereiseveryone.data.local.database.toDatabaseEntity
+import com.kumpello.whereiseveryone.data.local.database.toDomain
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
-import com.kumpello.whereiseveryone.data.local.database.toDatabaseEntity
-import com.kumpello.whereiseveryone.data.local.database.toDomain
-import com.kumpello.whereiseveryone.data.model.toLocalData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -42,7 +41,7 @@ class FriendDataTest {
                      "location":{"latitude":52,"longitude":21,"bearing":$encodedCourse,
                      "speed":15,"accuracy":5,"last_update":1800000000000,"car_mode":$carMode}}
                 """.trimIndent()))
-                val cached = friend.toDatabaseEntity().toDomain().toLocalData().location
+                val cached = friend.toLocalData().toDatabaseEntity().toDomain().location
                 assertEquals(course, cached?.bearing)
                 assertEquals(carMode, cached?.isCarMode)
             }
@@ -61,9 +60,9 @@ class FriendDataTest {
         }
         val friend = FriendData("driver", "", "accepted",
             UserInfo(52.0, 21.0, null, null, 5f, 0f, 1800000000000L, true), null)
-        val cached = friend.toDatabaseEntity().toDomain()
-        assertEquals(friend, cached)
-        assertEquals(true, cached.toLocalData().location?.isCarMode)
+        val cached = friend.toLocalData().toDatabaseEntity().toDomain()
+        assertEquals(friend.toLocalData(), cached)
+        assertEquals(true, cached.location?.isCarMode)
     }
     private val adapter = Moshi.Builder()
         .addLast(KotlinJsonAdapterFactory())

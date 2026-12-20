@@ -3,8 +3,9 @@ package com.kumpello.whereiseveryone.data.local.database
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import com.kumpello.whereiseveryone.data.network.model.FriendData
-import com.kumpello.whereiseveryone.data.network.model.UserInfo
+import com.kumpello.whereiseveryone.core.model.FriendLocalData
+import com.kumpello.whereiseveryone.core.model.LocationData
+import com.kumpello.whereiseveryone.core.model.toFriendState
 
 @Entity(tableName = "friends")
 internal data class FriendDatabaseEntity(
@@ -26,40 +27,40 @@ internal data class UserInfoEntity(
     val isCarMode: Boolean = false,
 )
 
-internal fun FriendData.toDatabaseEntity() = FriendDatabaseEntity(
+internal fun FriendLocalData.toDatabaseEntity() = FriendDatabaseEntity(
     username = username,
     status = status,
-    state = state,
+    state = state.state,
     location = location?.let {
         UserInfoEntity(
-            latitude = it.latitude,
-            longitude = it.longitude,
+            latitude = it.lat,
+            longitude = it.lon,
             bearing = it.bearing,
-            altitude = it.altitude,
+            altitude = it.alt,
             accuracy = it.accuracy,
             speed = it.speed,
-            lastUpdate = it.last_update,
+            lastUpdate = it.lastUpdate,
             isCarMode = it.isCarMode,
         )
     },
-    friendSince = friend_since
+    friendSince = friendSince
 )
 
-internal fun FriendDatabaseEntity.toDomain() = FriendData(
+internal fun FriendDatabaseEntity.toDomain() = FriendLocalData(
     username = username,
     status = status,
-    state = state,
+    state = state.toFriendState(),
     location = location?.let {
-        UserInfo(
-            latitude = it.latitude,
-            longitude = it.longitude,
+        LocationData(
+            lat = it.latitude,
+            lon = it.longitude,
             bearing = it.bearing,
-            altitude = it.altitude,
+            alt = it.altitude,
             accuracy = it.accuracy,
             speed = it.speed,
-            last_update = it.lastUpdate,
+            lastUpdate = it.lastUpdate,
             isCarMode = it.isCarMode,
         )
     },
-    friend_since = friendSince
+    friendSince = friendSince
 )

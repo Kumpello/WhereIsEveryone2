@@ -1,10 +1,10 @@
 package com.kumpello.whereiseveryone.data.repository
 
+import com.kumpello.whereiseveryone.data.logging.httpFailure
 import com.kumpello.whereiseveryone.data.model.CodeResponse
+import com.kumpello.whereiseveryone.data.model.SharingResponse
 import com.kumpello.whereiseveryone.data.network.api.SharingApi
 import com.kumpello.whereiseveryone.data.network.model.FriendRequest
-import com.kumpello.whereiseveryone.data.network.model.SharingResponse
-import com.kumpello.whereiseveryone.data.logging.httpFailure
 import timber.log.Timber
 
 internal class SharingRepositoryImpl(

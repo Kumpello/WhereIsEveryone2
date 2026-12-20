@@ -1,10 +1,10 @@
 package com.kumpello.whereiseveryone.feature.authentication.domain.usecase
 
-import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesKey
-import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesManager
 import com.kumpello.whereiseveryone.data.device.DeviceIdProvider
+import com.kumpello.whereiseveryone.data.model.AuthResponse
 import com.kumpello.whereiseveryone.data.repository.AuthenticationRepository
-import com.kumpello.whereiseveryone.data.network.model.AuthResponse
+import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesManager
+import com.kumpello.whereiseveryone.data.session.saveSession
 import java.net.HttpURLConnection.HTTP_CONFLICT
 
 class LoginUseCase(
@@ -27,17 +27,11 @@ class LoginUseCase(
         }
         return when (response) {
             is AuthResponse.AuthData -> {
-                saveUserData(username, response)
+                preferencesManager.saveSession(username, response)
                 Response.Success
             }
             is AuthResponse.ErrorData -> Response.Error
         }
-    }
-
-    private suspend fun saveUserData(username: String, authData: AuthResponse.AuthData) {
-        preferencesManager.save(PreferencesKey.AuthToken, authData.token)
-        preferencesManager.save(PreferencesKey.AuthRefreshToken, authData.refresh_token)
-        preferencesManager.save(PreferencesKey.UserName, username)
     }
 
     sealed class Response {

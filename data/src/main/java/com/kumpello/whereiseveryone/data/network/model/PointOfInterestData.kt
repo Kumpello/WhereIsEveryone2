@@ -1,11 +1,11 @@
 package com.kumpello.whereiseveryone.data.network.model
 
-import com.kumpello.whereiseveryone.data.model.PointOfInterest
-import com.kumpello.whereiseveryone.data.model.isValidPointText
+import com.kumpello.whereiseveryone.core.model.PointOfInterest
+import com.kumpello.whereiseveryone.core.model.isValidPointText
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 
-fun PointOfInterestData.toPointOfInterest(isOwn: Boolean = false): PointOfInterest {
+internal fun PointOfInterestData.toPointOfInterest(isOwn: Boolean = false): PointOfInterest {
     require(id.isNotBlank() && creatorUsername.isNotBlank() && createdAt > 0)
     require(latitude.isFinite() && latitude in -90.0..90.0 && longitude.isFinite() && longitude in -180.0..180.0)
     require(isValidPointText(name, description))
@@ -13,7 +13,7 @@ fun PointOfInterestData.toPointOfInterest(isOwn: Boolean = false): PointOfIntere
 }
 
 @JsonClass(generateAdapter = true)
-data class PointOfInterestData(
+internal data class PointOfInterestData(
     val id: String,
     val name: String,
     val description: String,
@@ -24,7 +24,7 @@ data class PointOfInterestData(
 )
 
 @JsonClass(generateAdapter = true)
-data class PointOfInterestRequest(
+internal data class PointOfInterestRequest(
     val name: String,
     val description: String,
     val latitude: Double,

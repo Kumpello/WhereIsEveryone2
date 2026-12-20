@@ -1,15 +1,15 @@
 package com.kumpello.whereiseveryone.data.repository
 
-import com.kumpello.whereiseveryone.data.model.LocationData
+import com.kumpello.whereiseveryone.core.model.LocationData
 import com.kumpello.whereiseveryone.data.network.api.*
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 import retrofit2.Response
-import java.io.IOException
 
 class RoadNavigationRepositoryTest {
     private val api = mockk<MapboxRoadsApi>()

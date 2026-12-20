@@ -4,7 +4,7 @@ import com.squareup.moshi.JsonClass
 import com.squareup.moshi.Json
 
 @JsonClass(generateAdapter = true)
-data class FriendData(
+internal data class FriendData(
     val username: String,
     val status: String = "",
     val state: String,

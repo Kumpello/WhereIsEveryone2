@@ -1,13 +1,12 @@
 package com.kumpello.whereiseveryone.feature.authentication.domain.usecase
 
+import com.kumpello.whereiseveryone.data.device.DeviceIdProvider
+import com.kumpello.whereiseveryone.data.model.AuthResponse
+import com.kumpello.whereiseveryone.data.repository.AuthenticationRepository
 import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesKey
 import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesManager
-import com.kumpello.whereiseveryone.data.device.DeviceIdProvider
-import com.kumpello.whereiseveryone.data.repository.AuthenticationRepository
-import com.kumpello.whereiseveryone.data.network.model.AuthResponse
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -31,7 +30,7 @@ class SignUpUseCaseTest {
     fun `execute success saves data and returns Success`() = runTest {
         val authData = AuthResponse.AuthData(
             id = "1",
-            refresh_token = "refresh",
+            refreshToken = "refresh",
             token = "token",
         )
         coEvery { authenticationRepository.signUp("user", "pass", "device_id") } returns authData

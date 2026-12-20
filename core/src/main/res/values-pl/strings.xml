@@ -1,7 +1,0 @@
-<resources>
-    <string name="app_name">WhereIsEveryone</string>
-    <string name="hide_password_cd">Ukryj hasło</string>
-    <string name="show_password_cd">Pokaż hasło</string>
-    <string name="app_name_full">Where is Everyone!?</string>
-    <string name="back_to_map">Wróć do mapy</string>
-</resources>

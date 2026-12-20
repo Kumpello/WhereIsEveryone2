@@ -1,8 +1,8 @@
 package com.kumpello.whereiseveryone.data.repository
 
+import com.kumpello.whereiseveryone.core.model.LocationData
 import com.kumpello.whereiseveryone.data.local.database.UserLocationDao
 import com.kumpello.whereiseveryone.data.local.database.UserLocationEntity
-import com.kumpello.whereiseveryone.data.model.LocationData
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk

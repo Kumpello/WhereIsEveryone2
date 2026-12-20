@@ -1,5 +1,6 @@
 package com.kumpello.whereiseveryone.data.repository
 
+import com.kumpello.whereiseveryone.data.network.model.toLocalData
 import com.kumpello.whereiseveryone.data.network.api.FriendsApi
 import com.kumpello.whereiseveryone.data.network.model.FriendData
 import com.kumpello.whereiseveryone.data.network.model.FriendsPage
@@ -79,7 +80,7 @@ class FriendsRepositoryImplTest {
 
         val result = repository.getFriends() as FriendsResponse.FriendsData
 
-        assertEquals(listOf(friend("alice")), result.positions)
+        assertEquals(listOf(friend("alice").toLocalData()), result.positions)
     }
 
     @Test

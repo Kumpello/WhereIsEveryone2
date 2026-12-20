@@ -1,0 +1,44 @@
+<resources>
+    <string name="notification_sharing_active">Udostępniasz swoją lokalizację</string>
+    <string name="notification_sharing_paused">Udostępnianie lokalizacji wstrzymane</string>
+    <string name="notification_sharing_paused_body">Nadal możesz korzystać z mapy.</string>
+    <string name="notification_sharing_waiting">Oczekiwanie na udostępnienie lokalizacji</string>
+    <string name="notification_last_shared_at">Ostatnio udostępniono o %1$s</string>
+    <string name="notification_pause_sharing">Wstrzymaj udostępnianie</string>
+    <string name="notification_stop_updates">Zatrzymaj aktualizacje lokalizacji</string>
+    <plurals name="notification_people_summary">
+        <item quantity="one">%1$s i jeszcze %2$d osoba</item>
+        <item quantity="few">%1$s i jeszcze %2$d osoby</item>
+        <item quantity="many">%1$s i jeszcze %2$d osób</item>
+        <item quantity="other">%1$s i jeszcze %2$d osoby</item>
+    </plurals>
+    <plurals name="notification_more_people">
+        <item quantity="one">Jeszcze %1$d osoba</item>
+        <item quantity="few">Jeszcze %1$d osoby</item>
+        <item quantity="many">Jeszcze %1$d osób</item>
+        <item quantity="other">Jeszcze %1$d osoby</item>
+    </plurals>
+    <string name="proximity_friend_nearby">%1$s jest w pobliżu</string>
+    <plurals name="proximity_notification_title">
+        <item quantity="one">Znajomy jest w pobliżu</item>
+        <item quantity="few">%1$d znajomych w pobliżu</item>
+        <item quantity="many">%1$d znajomych w pobliżu</item>
+        <item quantity="other">%1$d znajomych w pobliżu</item>
+    </plurals>
+    <string name="proximity_open_map">Otwórz mapę</string>
+    <string name="proximity_channel_name">Znajomi w pobliżu</string>
+    <plurals name="friend_requests_notification_title">
+        <item quantity="one">Nowe zaproszenie do znajomych</item>
+        <item quantity="few">%1$d zaproszenia do znajomych</item>
+        <item quantity="many">%1$d zaproszeń do znajomych</item>
+        <item quantity="other">%1$d zaproszenia do znajomych</item>
+    </plurals>
+    <string name="friend_request_notification_from">%1$s zaprasza Cię do znajomych</string>
+    <plurals name="friend_requests_notification_review">
+        <item quantity="one">Zobacz zaproszenie</item>
+        <item quantity="few">Zobacz zaproszenia</item>
+        <item quantity="many">Zobacz zaproszenia</item>
+        <item quantity="other">Zobacz zaproszenia</item>
+    </plurals>
+    <string name="friend_requests_channel_name">Zaproszenia do znajomych</string>
+</resources>

@@ -56,20 +56,23 @@ WhereIsEveryone is a real-time location sharing Android application that allows 
 
 ## 📂 Project Structure
 
-The app uses five Gradle modules with the existing MVI architecture:
+The app uses ten Gradle modules with the existing MVI architecture.
 
-| Module | Contents |
+| Module | Responsibility |
 | --- | --- |
-| `:app` | Application, activities, feature navigation, flavors, signing, and run tasks. |
-| `:core` | Compose design system, shared UI, BaseViewModel, state, and utilities. |
-| `:data` | Networking, wire models, repositories, Room, preferences, and session handling. |
-| `:feature:authentication` | Splash, login, sign-up, and their ViewModels/use cases. |
-| `:feature:main` | Map, friends, settings, location tracking, proximity, and NFC. |
+| `:app` | Activities, cross-feature navigation, Koin assembly, app variants, signing, and ADB tasks. |
+| `:core:common` | Shared immutable models, coordinates, formatting, deep links and serialized route types. |
+| `:core:ui` | Compose design system, screen state, BaseViewModel, friend display models and reusable UI. |
+| `:core:testing` | Shared coroutine dispatcher rule for local tests. |
+| `:data` | Network and Room adapters, repositories, friends polling, persisted sessions and sharing operations. |
+| `:location` | Foreground service, acquisition, upload scheduling, motion, proximity and notifications. |
+| `:feature:authentication` | Splash, login, sign-up, validation and remembered credentials. |
+| `:feature:map` | Mapbox integration, driving controls, location permission UI, status and points of interest. |
+| `:feature:friends` | Friend management, invitation links, QR codes and NFC sharing. |
+| `:feature:settings` | Preferences, account actions and the open-source licenses screen. |
 
-The two features depend on core and data, without depending on each other or app.
-Tests live in their owning modules; shared coroutine test support uses core test
-fixtures. See [module boundaries](docs/MODULARIZATION.md) for dependency rules and
-build commands.
+Features are independent of each other. See [module boundaries](docs/MODULARIZATION.md)
+for the dependency graph, testing and build commands.
 
 Packages follow module ownership and UI/data/domain responsibilities. See the
 [architecture audit and package layout](docs/ARCHITECTURE.md) for the conventions

@@ -1,11 +1,10 @@
 package com.kumpello.whereiseveryone.data.repository
 
-import com.kumpello.whereiseveryone.data.model.isValidPointText
-import com.kumpello.whereiseveryone.data.model.toLocalData
+import com.kumpello.whereiseveryone.core.model.isValidPointText
 import com.kumpello.whereiseveryone.data.network.api.PointsOfInterestApi
 import com.kumpello.whereiseveryone.data.network.model.FriendData
 import com.kumpello.whereiseveryone.data.network.model.PointOfInterestData
-import com.kumpello.whereiseveryone.data.network.model.PointOfInterestRequest
+import com.kumpello.whereiseveryone.data.network.model.toLocalData
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import io.mockk.coEvery
@@ -17,7 +16,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import retrofit2.HttpException
 import retrofit2.Response
 
 class PointsOfInterestRepositoryTest {
@@ -35,17 +33,17 @@ class PointsOfInterestRepositoryTest {
         assertTrue(own.isOwn)
         assertEquals("alice", own.creatorUsername)
         assertEquals(point.createdAt, own.createdAt)
-        val request = PointOfInterestRequest("Bridge", "Meet here", 0.0, 0.0)
+        val request = PointInput("Bridge", "Meet here", 0.0, 0.0)
         assertEquals(own, repository.create(request))
         assertEquals("Updated", repository.update(point.id, request).name)
         repository.delete(point.id)
         coVerify(exactly = 1) { api.delete(point.id) }
     }
 
-    @Test(expected = HttpException::class)
+    @Test(expected = PointLimitReachedException::class)
     fun `server point limit is propagated instead of reporting a saved point`() = runTest {
         coEvery { api.create(any()) } returns Response.error(409, "{}".toResponseBody())
-        repository.create(PointOfInterestRequest("Sixth", "", 52.0, 21.0))
+        repository.create(PointInput("Sixth", "", 52.0, 21.0))
     }
 
     @Test(expected = IllegalArgumentException::class)

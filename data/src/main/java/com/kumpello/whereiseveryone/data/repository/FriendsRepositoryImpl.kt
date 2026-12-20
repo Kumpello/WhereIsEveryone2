@@ -1,13 +1,14 @@
 package com.kumpello.whereiseveryone.data.repository
 
-import com.kumpello.whereiseveryone.data.network.api.FriendsApi
-import com.kumpello.whereiseveryone.data.model.FriendState
-import com.kumpello.whereiseveryone.data.model.FriendsResponse
-import com.kumpello.whereiseveryone.data.network.model.FriendData
+import com.kumpello.whereiseveryone.core.model.FriendState
 import com.kumpello.whereiseveryone.data.logging.httpFailure
+import com.kumpello.whereiseveryone.data.model.FriendsResponse
+import com.kumpello.whereiseveryone.data.network.api.FriendsApi
+import com.kumpello.whereiseveryone.data.network.model.FriendData
+import com.kumpello.whereiseveryone.data.network.model.toLocalData
+import java.io.IOException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import java.io.IOException
 import timber.log.Timber
 
 internal class FriendsRepositoryImpl(
@@ -45,7 +46,7 @@ internal class FriendsRepositoryImpl(
         }
         // Publish only a complete traversal, preserving cached data on any failure.
         Timber.tag(TAG).d("Successfully fetched all friends pages")
-        return FriendsResponse.FriendsData(friends.values.toList())
+        return FriendsResponse.FriendsData(friends.values.map { it.toLocalData() })
     }
 
     companion object {

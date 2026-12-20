@@ -1,10 +1,10 @@
 package com.kumpello.whereiseveryone.data.session
 
+import com.kumpello.whereiseveryone.data.device.DeviceIdProvider
+import com.kumpello.whereiseveryone.data.model.AuthResponse
+import com.kumpello.whereiseveryone.data.repository.AuthenticationRepository
 import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesKey
 import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesManager
-import com.kumpello.whereiseveryone.data.device.DeviceIdProvider
-import com.kumpello.whereiseveryone.data.repository.AuthenticationRepository
-import com.kumpello.whereiseveryone.data.network.model.AuthResponse
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -46,7 +46,7 @@ class RefreshTokenUseCaseTest {
     fun `execute success saves new tokens and returns Success`() = runTest {
         coEvery { preferencesManager.get(PreferencesKey.AuthRefreshToken) } returns "old_refresh_token"
         coEvery { deviceIdProvider.getDeviceId() } returns "device_123"
-        val authData = AuthResponse.AuthData(id = "1", refresh_token = "new_refresh_token", token = "new_access_token")
+        val authData = AuthResponse.AuthData(id = "1", refreshToken = "new_refresh_token", token = "new_access_token")
         coEvery { authenticationRepository.refreshToken("old_refresh_token", "device_123") } returns authData
 
         val result = useCase.execute()
@@ -104,7 +104,7 @@ class RefreshTokenUseCaseTest {
     fun `execute network exception retries and returns Success when subsequent attempt succeeds`() = runTest {
         coEvery { preferencesManager.get(PreferencesKey.AuthRefreshToken) } returns "old_refresh_token"
         coEvery { deviceIdProvider.getDeviceId() } returns "device_123"
-        val authData = AuthResponse.AuthData(id = "1", refresh_token = "new_refresh_token", token = "new_access_token")
+        val authData = AuthResponse.AuthData(id = "1", refreshToken = "new_refresh_token", token = "new_access_token")
         coEvery { authenticationRepository.refreshToken("old_refresh_token", "device_123") } throws java.io.IOException("ConnectException") andThen authData
 
         val result = useCase.execute(maxRetries = 3, initialDelayMs = 0L)

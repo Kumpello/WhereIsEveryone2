@@ -1,6 +1,6 @@
 package com.kumpello.whereiseveryone.data.repository
 
-import com.kumpello.whereiseveryone.data.model.LocationData
+import com.kumpello.whereiseveryone.core.model.LocationData
 import com.kumpello.whereiseveryone.data.network.api.DrivingRoute
 import com.kumpello.whereiseveryone.data.network.api.DrivingStep
 import kotlin.math.asin

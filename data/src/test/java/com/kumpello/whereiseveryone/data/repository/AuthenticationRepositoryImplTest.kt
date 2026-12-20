@@ -1,7 +1,8 @@
 package com.kumpello.whereiseveryone.data.repository
 
+import com.kumpello.whereiseveryone.data.model.AuthResponse
 import com.kumpello.whereiseveryone.data.network.api.AuthApi
-import com.kumpello.whereiseveryone.data.network.model.AuthResponse
+import com.kumpello.whereiseveryone.data.network.model.AuthPayload
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
@@ -19,7 +20,7 @@ class AuthenticationRepositoryImplTest {
     @Test
     fun `signUp success returns AuthData`() = runTest {
         val authData = AuthResponse.AuthData("1", "refresh", "token")
-        coEvery { authApi.signUp(match { it.device_token == "device_id" }) } returns Response.success(authData)
+        coEvery { authApi.signUp(match { it.device_token == "device_id" }) } returns Response.success(AuthPayload("1", "refresh", "token"))
 
         val result = repository.signUp("user", "pass", "device_id")
 
@@ -39,7 +40,7 @@ class AuthenticationRepositoryImplTest {
     @Test
     fun `logIn success returns AuthData`() = runTest {
         val authData = AuthResponse.AuthData("1", "refresh", "token")
-        coEvery { authApi.login(match { it.device_token == "device_id" }) } returns Response.success(authData)
+        coEvery { authApi.login(match { it.device_token == "device_id" }) } returns Response.success(AuthPayload("1", "refresh", "token"))
 
         val result = repository.logIn("user", "pass", "device_id")
 
@@ -59,7 +60,7 @@ class AuthenticationRepositoryImplTest {
     @Test
     fun `refreshToken success returns AuthData`() = runTest {
         val authData = AuthResponse.AuthData("1", "refresh", "token")
-        coEvery { authApi.refresh(match { it.device_token == "device_id" }) } returns Response.success(authData)
+        coEvery { authApi.refresh(match { it.device_token == "device_id" }) } returns Response.success(AuthPayload("1", "refresh", "token"))
 
         val result = repository.refreshToken("refresh_token", "device_id")
 

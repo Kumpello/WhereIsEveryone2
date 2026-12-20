@@ -1,10 +1,10 @@
 package com.kumpello.whereiseveryone.feature.authentication.domain.usecase
 
+import com.kumpello.whereiseveryone.data.device.DeviceIdProvider
+import com.kumpello.whereiseveryone.data.model.AuthResponse
+import com.kumpello.whereiseveryone.data.repository.AuthenticationRepository
 import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesKey
 import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesManager
-import com.kumpello.whereiseveryone.data.device.DeviceIdProvider
-import com.kumpello.whereiseveryone.data.repository.AuthenticationRepository
-import com.kumpello.whereiseveryone.data.network.model.AuthResponse
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -30,7 +30,7 @@ class LoginUseCaseTest {
     fun `execute success saves data and returns Success`() = runTest {
         val authData = AuthResponse.AuthData(
             id = "1",
-            refresh_token = "refresh",
+            refreshToken = "refresh",
             token = "token"
         )
         coEvery { authenticationRepository.logIn("user", "pass", "device_id") } returns authData
@@ -48,7 +48,7 @@ class LoginUseCaseTest {
     @Test
     fun `execute retries a conflict with the same device and saves the new session`() = runTest {
         val conflict = AuthResponse.ErrorData(409, "", "Conflict")
-        val authData = AuthResponse.AuthData(id = "1", refresh_token = "refresh", token = "token")
+        val authData = AuthResponse.AuthData(id = "1", refreshToken = "refresh", token = "token")
         coEvery { authenticationRepository.logIn("user", "pass", "device_id") } returnsMany
             listOf(conflict, authData)
 

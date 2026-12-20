@@ -68,7 +68,7 @@ android {
             }
             .orElse(1)
             .get()
-        versionName = "0.94"
+        versionName = "0.95"
 
         if (useMapboxVulkan) {
             ndk.abiFilters += "arm64-v8a"
@@ -151,10 +151,15 @@ android {
 }
 
 dependencies {
-    implementation(project(":core"))
+    implementation(project(":core:common"))
+    implementation(project(":core:ui"))
     implementation(project(":data"))
     implementation(project(":feature:authentication"))
-    implementation(project(":feature:main"))
+    implementation(project(":feature:map"))
+    implementation(project(":feature:friends"))
+    implementation(project(":feature:settings"))
+    implementation(project(":location"))
+    implementation(libs.kotlinx.coroutines.core)
     implementation(platform(libs.kotlin.bom))
     implementation(libs.activity.compose)
     implementation(libs.androidx.appcompat)

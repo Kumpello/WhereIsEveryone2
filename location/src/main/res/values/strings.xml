@@ -1,0 +1,34 @@
+<resources>
+    <string name="notification_sharing_active">Sharing your location</string>
+    <string name="notification_sharing_paused">Location sharing paused</string>
+    <string name="notification_sharing_paused_body">You can still use the map.</string>
+    <string name="notification_sharing_waiting">Waiting to share location</string>
+    <string name="notification_last_shared_at">Last shared at %1$s</string>
+    <string name="notification_pause_sharing">Pause sharing</string>
+    <string name="notification_stop_updates">Stop location updates</string>
+    <plurals name="notification_people_summary">
+        <item quantity="one">%1$s and %2$d more</item>
+        <item quantity="other">%1$s and %2$d more</item>
+    </plurals>
+    <plurals name="notification_more_people">
+        <item quantity="one">%1$d more</item>
+        <item quantity="other">%1$d more</item>
+    </plurals>
+    <string name="proximity_friend_nearby">%1$s is nearby</string>
+    <plurals name="proximity_notification_title">
+        <item quantity="one">A friend is nearby</item>
+        <item quantity="other">%1$d friends nearby</item>
+    </plurals>
+    <string name="proximity_open_map">Open map</string>
+    <string name="proximity_channel_name">Nearby friends</string>
+    <plurals name="friend_requests_notification_title">
+        <item quantity="one">New friend request</item>
+        <item quantity="other">%1$d friend requests</item>
+    </plurals>
+    <string name="friend_request_notification_from">%1$s wants to connect</string>
+    <plurals name="friend_requests_notification_review">
+        <item quantity="one">Review request</item>
+        <item quantity="other">Review requests</item>
+    </plurals>
+    <string name="friend_requests_channel_name">Friend requests</string>
+</resources>

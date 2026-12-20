@@ -1,16 +1,16 @@
 package com.kumpello.whereiseveryone.data.session
 
+import com.kumpello.whereiseveryone.data.device.DeviceIdProvider
+import com.kumpello.whereiseveryone.data.model.AuthResponse
+import com.kumpello.whereiseveryone.data.repository.AuthenticationRepository
 import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesKey
 import com.kumpello.whereiseveryone.data.repository.preferences.PreferencesManager
-import com.kumpello.whereiseveryone.data.device.DeviceIdProvider
-import com.kumpello.whereiseveryone.data.repository.AuthenticationRepository
-import com.kumpello.whereiseveryone.data.network.model.AuthResponse
+import java.io.IOException
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
-import java.io.IOException
-import kotlin.time.Duration.Companion.milliseconds
 
 class RefreshTokenUseCase(
     private val authenticationRepository: AuthenticationRepository,
@@ -50,7 +50,7 @@ class RefreshTokenUseCase(
             try {
                 val response = authenticationRepository.refreshToken(refreshToken, deviceToken)
                 return if (response is AuthResponse.AuthData) {
-                    if (preferencesManager.replaceSessionTokens(refreshToken, response.token, response.refresh_token)) {
+                    if (preferencesManager.replaceSessionTokens(refreshToken, response.token, response.refreshToken)) {
                         Response.Success
                     } else {
                         Response.Error

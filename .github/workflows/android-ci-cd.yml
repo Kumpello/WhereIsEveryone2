@@ -58,7 +58,7 @@ jobs:
         run: ./gradlew test --stacktrace
 
       - name: Build instrumented test APKs
-        run: ./gradlew :data:assembleDebugAndroidTest :feature:main:assembleDebugAndroidTest :app:assembleDevelopmentDebugAndroidTest --stacktrace
+        run: ./gradlew :data:assembleDebugAndroidTest :feature:map:assembleDebugAndroidTest :feature:friends:assembleDebugAndroidTest :app:assembleDevelopmentDebugAndroidTest --stacktrace
 
       - name: Upload test results
         if: always()
