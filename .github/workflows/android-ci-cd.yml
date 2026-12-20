@@ -152,8 +152,10 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: gradle-${{ runner.os }}-
+          key: gradle-release-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-release-${{ runner.os }}-
+            gradle-${{ runner.os }}-
 
       - name: Set upload key path
         run: echo "KEYSTORE_FILE=$RUNNER_TEMP/upload.keystore" >> "$GITHUB_ENV"
@@ -198,10 +200,24 @@ jobs:
 
           build_bundle() {
             local renderer="$1" vulkan="$2" version_code="$3"
-            ./gradlew :app:bundleProductionRelease "-PmapboxVulkan=$vulkan" \
-              "-PversionCode=$version_code" --stacktrace --max-workers=2 \
-              -Dorg.gradle.jvmargs="-Xmx3200m -XX:MaxMetaspaceSize=1024m" \
-              -Dorg.gradle.parallel=false
+            local log="$RUNNER_TEMP/gradle-$renderer.log"
+            local attempt status delay
+            for attempt in 1 2 3; do
+              if ./gradlew :app:bundleProductionRelease "-PmapboxVulkan=$vulkan" \
+                "-PversionCode=$version_code" --stacktrace --max-workers=2 \
+                -Dorg.gradle.jvmargs="-Xmx3200m -XX:MaxMetaspaceSize=1024m" \
+                -Dorg.gradle.parallel=false 2>&1 | tee "$log"; then
+                break
+              else
+                status=$?
+              fi
+              if (( attempt == 3 )) || ! grep -Fq 'Received status code 429 from server' "$log"; then
+                return "$status"
+              fi
+              delay=$((60 * attempt))
+              echo "::warning::HTTP 429 while downloading dependencies. Retrying $renderer in $delay seconds."
+              sleep "$delay"
+            done
             cp app/build/outputs/bundle/productionRelease/app-production-release.aab "$output/$renderer.aab"
             cp app/build/outputs/mapping/productionRelease/mapping.txt "$output/$renderer-mapping.txt"
           }
