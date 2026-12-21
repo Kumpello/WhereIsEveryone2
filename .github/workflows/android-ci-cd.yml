@@ -278,17 +278,50 @@ jobs:
             echo 'Signed bundles saved. To enable Play uploads, set the Actions variable `PLAY_PUBLISH_ENABLED` to `true` and start a new run.' >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Prepare Google Play service account
+        if: steps.publish_order.outputs.allowed == 'true'
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        shell: python3 {0}
+        run: |
+          import base64
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          raw = os.environ["PLAY_SERVICE_ACCOUNT_JSON"].strip()
+          if not raw:
+              sys.exit("::error::Missing GitHub Actions secret PLAY_SERVICE_ACCOUNT_JSON.")
+          try:
+              if not raw.startswith("{"):
+                  raw = base64.b64decode("".join(raw.split()), validate=True).decode("utf-8")
+              account = json.loads(raw)
+          except ValueError:
+              sys.exit("::error::PLAY_SERVICE_ACCOUNT_JSON must contain the full Google service account JSON key or its Base64 encoding.")
+
+          if not (isinstance(account, dict) and account.get("type") == "service_account"
+                  and isinstance(account.get("client_email"), str) and "@" in account["client_email"]
+                  and isinstance(account.get("private_key"), str)
+                  and account["private_key"].startswith("-----BEGIN PRIVATE KEY-----\n")
+                  and account["private_key"].rstrip().endswith("-----END PRIVATE KEY-----")):
+              sys.exit("::error::PLAY_SERVICE_ACCOUNT_JSON must be a service account key with client_email and private_key. Use the original downloaded JSON file.")
+
+          os.umask(0o077)
+          with (Path(os.environ["RUNNER_TEMP"]) / "play-service-account.json").open("x") as key:
+              json.dump(account, key)
+
       - name: Upload both production bundles to one internal testing release
         if: steps.publish_order.outputs.allowed == 'true'
         uses: r0adkll/upload-google-play@v1
         with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          serviceAccountJson: ${{ runner.temp }}/play-service-account.json
           packageName: com.kumpello.whereiseveryone
           releaseFiles: ${{ runner.temp }}/play-bundles/opengl.aab,${{ runner.temp }}/play-bundles/vulkan.aab
           tracks: internal
           status: completed
           releaseName: Renderer beta ${{ env.PLAY_OPENGL_VERSION_CODE }}/${{ env.PLAY_VULKAN_VERSION_CODE }}
 
-      - name: Remove upload key
+      - name: Remove signing and Google Play keys
         if: always()
-        run: rm -f "$KEYSTORE_FILE"
+        run: rm -f "$KEYSTORE_FILE" "$RUNNER_TEMP/play-service-account.json"

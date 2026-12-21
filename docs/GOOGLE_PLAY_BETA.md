@@ -38,7 +38,7 @@ and create these repository secrets (do not paste private values into chat):
 | `KEYSTORE_PASSWORD` | Existing keystore password |
 | `KEY_ALIAS` | Existing signing key alias |
 | `KEY_PASSWORD` | Existing signing key password |
-| `PLAY_SERVICE_ACCOUNT_JSON` | Full JSON credentials from step 5 |
+| `PLAY_SERVICE_ACCOUNT_JSON` | Complete service account key from section 5, as JSON or Base64 |
 
 On Linux, base64 can be copied directly to a clipboard tool, if installed:
 
@@ -94,9 +94,16 @@ Use `:app:runProductionRelease` with the respective renderer flag for local APK 
 4. In Play Console **Users and permissions → Invite new users**, enter the service account email.
    Restrict app access to WhereIsEveryone. Grant app visibility and **Release apps to testing tracks**.
    Do not grant production release or financial permissions for this workflow.
-5. Create a JSON key for that service account, store its full contents as GitHub secret
-   `PLAY_SERVICE_ACCOUNT_JSON`, then remove the downloaded copy from shared locations.
-   Protect and rotate this credential as needed.
+5. Create a JSON key for that service account. In [Actions secrets](https://github.com/Kumpello/WhereIsEveryone2/settings/secrets/actions),
+   set `PLAY_SERVICE_ACCOUNT_JSON` to the full contents of the downloaded file, including
+   the outer braces. Base64 encoding of the entire file is also accepted. Keep the
+   original newline escapes in `private_key`. Remove the downloaded copy from shared
+   locations and protect the key.
+
+If **Prepare Google Play service account** fails, replace the secret with the complete
+key file contents. A token, email address, file path, or private key alone cannot
+authenticate the upload. Start a new run with `publish` checked. Build-only runs
+skip credential validation.
 
 ## 6. Enable automatic releases
 
