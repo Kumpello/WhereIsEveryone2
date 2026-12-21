@@ -26,16 +26,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Cache Gradle
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.gradle/caches
@@ -62,7 +62,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: test-results
           path: '**/build/test-results/**/*.xml'
@@ -72,16 +72,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Cache Gradle
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.gradle/caches
@@ -111,7 +111,7 @@ jobs:
 
       - name: Upload lint report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: lint-report
           path: '**/build/reports/lint-results-*.html'
@@ -138,16 +138,16 @@ jobs:
       PLAY_VERSION_CODE_BASE: ${{ vars.PLAY_VERSION_CODE_BASE || '1000' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Cache Gradle
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.gradle/caches
@@ -226,7 +226,7 @@ jobs:
           build_bundle vulkan true "$PLAY_VULKAN_VERSION_CODE"
 
       - name: Save both bundles and deobfuscation mappings
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: production-renderers-${{ env.PLAY_OPENGL_VERSION_CODE }}-${{ env.PLAY_VULKAN_VERSION_CODE }}
           if-no-files-found: error
@@ -290,15 +290,21 @@ jobs:
           import sys
           from pathlib import Path
 
-          raw = os.environ["PLAY_SERVICE_ACCOUNT_JSON"].strip()
+          raw = os.environ["PLAY_SERVICE_ACCOUNT_JSON"].strip().removeprefix("\ufeff").strip()
           if not raw:
               sys.exit("::error::Missing GitHub Actions secret PLAY_SERVICE_ACCOUNT_JSON.")
+          if not raw.startswith(("{", '"')):
+              try:
+                  raw = base64.b64decode("".join(raw.split()), validate=True).decode("utf-8-sig")
+              except ValueError:
+                  sys.exit("::error::PLAY_SERVICE_ACCOUNT_JSON is neither JSON nor Base64 text. Replace the Actions secret with the full downloaded Google service account JSON file. See docs/GOOGLE_PLAY_BETA.md, section 5.")
+
           try:
-              if not raw.startswith("{"):
-                  raw = base64.b64decode("".join(raw.split()), validate=True).decode("utf-8")
               account = json.loads(raw)
+              if isinstance(account, str):
+                  account = json.loads(account)
           except ValueError:
-              sys.exit("::error::PLAY_SERVICE_ACCOUNT_JSON must contain the full Google service account JSON key or its Base64 encoding.")
+              sys.exit("::error::PLAY_SERVICE_ACCOUNT_JSON contains malformed JSON. Copy the complete key file without editing quotes or newline escapes.")
 
           if not (isinstance(account, dict) and account.get("type") == "service_account"
                   and isinstance(account.get("client_email"), str) and "@" in account["client_email"]

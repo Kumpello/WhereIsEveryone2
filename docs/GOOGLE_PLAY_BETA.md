@@ -100,10 +100,20 @@ Use `:app:runProductionRelease` with the respective renderer flag for local APK 
    original newline escapes in `private_key`. Remove the downloaded copy from shared
    locations and protect the key.
 
-If **Prepare Google Play service account** fails, replace the secret with the complete
-key file contents. A token, email address, file path, or private key alone cannot
-authenticate the upload. Start a new run with `publish` checked. Build-only runs
-skip credential validation.
+If **Prepare Google Play service account** fails, check that you updated the
+repository secret `PLAY_SERVICE_ACCOUNT_JSON`. Only the separate Actions variable
+`PLAY_PUBLISH_ENABLED` takes the value `true`. A token, email address, file path,
+or private key alone cannot authenticate the upload.
+
+To avoid clipboard or quoting errors, you can use the authenticated GitHub CLI
+to read the original key file directly. Replace the example path with your own.
+
+```sh
+gh secret set PLAY_SERVICE_ACCOUNT_JSON --repo Kumpello/WhereIsEveryone2 < /path/to/service-account.json
+```
+
+Start a new run on `master` with `publish` checked after updating the secret.
+Build-only runs skip credential validation.
 
 ## 6. Enable automatic releases
 
